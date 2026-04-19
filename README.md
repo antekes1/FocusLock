@@ -180,9 +180,3 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 ---
 
 _Built by a student, for students. 📚_
-
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
----
-
-*Built by a student, for students. 📚*
