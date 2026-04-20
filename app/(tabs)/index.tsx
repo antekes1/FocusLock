@@ -23,9 +23,21 @@ export default function Index() {
           totalTasks={6}
         />
         <View className="flex-row gap-2">
-          <TaskComponent taskCount={3} />
-          <TaskComponent taskCount={3} />
-          <TaskComponent taskCount={3} />
+          <TaskComponent width={"32%"} taskCount={3} />
+          <TaskComponent
+            width={"32%"}
+            taskCount={1}
+            numberClassName="text-blue-400"
+            text="DONE"
+            subtext="veryfied"
+          />
+          <TaskComponent
+            width={"32%"}
+            taskCount={4}
+            numberClassName="text-red-600"
+            text="Blocked"
+            subtext="apps"
+          />
         </View>
       </View>
     </SafeAreaView>
