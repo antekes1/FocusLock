@@ -18,7 +18,7 @@ const TaskComponent: React.FC<TasksWidgetProps> = ({
   width = 120,
   height = 100,
   color = "primary",
-  numberClassName = "",
+  numberClassName = "text-primary",
   text = "TASK",
   subtext = "today",
 }) => {
@@ -40,7 +40,7 @@ const TaskComponent: React.FC<TasksWidgetProps> = ({
       </Text>
 
       <Text
-        className={`text-primary pt-1 font-bold ${numberClassName}`}
+        className={`pt-1 font-bold ${numberClassName}`}
         style={{
           fontSize: 36, // Large display size
           lineHeight: 40, // Keeps the vertical spacing tight

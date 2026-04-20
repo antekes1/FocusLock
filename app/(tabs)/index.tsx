@@ -1,16 +1,19 @@
 import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
 import { useTheme } from "@/themes";
+import { Button } from "@react-navigation/elements";
+import { Shield } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Index() {
   const { theme } = useTheme(); // potrzebne tylko do theme.name
+  const c = theme.colors;
   const now = new Date();
   const dayName = now.toLocaleDateString("en-US", { weekday: "long" });
   const monthName = now.toLocaleDateString("en-US", { month: "long" });
   return (
-    <SafeAreaView className="flex-1 bg-bg px-4 pt-4">
+    <SafeAreaView className="flex-1 bg-bg px-4 pt-4 text-ink">
       <View className="flex-1 bg-bg text-white">
         <Text className="felx text-white text-3xl font-bold">Good Morning</Text>
         <Text className="text-gray-400">
@@ -27,7 +30,7 @@ export default function Index() {
           <TaskComponent
             width={"32%"}
             taskCount={1}
-            numberClassName="text-blue-400"
+            numberClassName="text-blue-500"
             text="DONE"
             subtext="veryfied"
           />
@@ -38,6 +41,24 @@ export default function Index() {
             text="Blocked"
             subtext="apps"
           />
+        </View>
+        <Text className="flex text-ink-muted mt-5 ml-1 font-bold text-lg uppercase">
+          Daily Tasks
+        </Text>
+        <View className="flex border border-border rounded-lg w-full p-1 bg-surface">
+          <Text className="flex text-ink p-1 px-2">No task for today</Text>
+          <View className="flex flex-row border-b border-border p-2 px-2 items-center justify-between">
+            <View className="felx flex-row items-center">
+              <View className="flex border rounded-sm bg-primary border-border p-1">
+                <Shield size={20} className="flex" color={"#000000"} />
+              </View>
+              <View className="flex flex-col ml-2">
+                <Text className="flex text-ink ">INF. 02 Test exam</Text>
+                <Text className="flex text-ink">veryficated</Text>
+              </View>
+            </View>
+            <Button>test</Button>
+          </View>
         </View>
       </View>
     </SafeAreaView>
