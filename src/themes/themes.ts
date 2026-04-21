@@ -9,15 +9,21 @@ export type ThemeKey = "a" | "b" | "c" | "d";
 export interface FocusLockTheme {
   key: ThemeKey;
   name: string;
-  accent: string; // human label
-  preview: string; // emoji for UI picker
+  accent: string;
+  preview: string;
 
   colors: {
-    // Primary accent
+    // Primary accent (RGB for Tailwind)
     primary: string;
     primaryDark: string;
     primaryLight: string;
     primaryMuted: string;
+
+    // HEX fallback (React / icons)
+    primaryHex: string;
+    primaryDarkHex: string;
+    primaryLightHex: string;
+    primaryMutedHex: string;
 
     // Semantic
     success: string;
@@ -48,10 +54,17 @@ export const themeA: FocusLockTheme = {
   accent: "Deep Violet / AI Purple",
   preview: "🟣",
   colors: {
-    primary: "#A78BFA",
-    primaryDark: "#7C3AED",
-    primaryLight: "#C4B5FD",
-    primaryMuted: "#140D28",
+    // RGB
+    primary: "167 139 250",
+    primaryDark: "124 58 237",
+    primaryLight: "196 181 253",
+    primaryMuted: "20 13 40",
+
+    // HEX
+    primaryHex: "#A78BFA",
+    primaryDarkHex: "#7C3AED",
+    primaryLightHex: "#C4B5FD",
+    primaryMutedHex: "#140D28",
 
     success: "#34D399",
     successBg: "#052015",
@@ -79,10 +92,15 @@ export const themeB: FocusLockTheme = {
   accent: "Amber / Fire",
   preview: "🟡",
   colors: {
-    primary: "#F59E0B",
-    primaryDark: "#B45309",
-    primaryLight: "#FCD34D",
-    primaryMuted: "#1C1506",
+    primary: "245 158 11",
+    primaryDark: "180 83 9",
+    primaryLight: "252 211 77",
+    primaryMuted: "28 21 6",
+
+    primaryHex: "#F59E0B",
+    primaryDarkHex: "#B45309",
+    primaryLightHex: "#FCD34D",
+    primaryMutedHex: "#1C1506",
 
     success: "#22C55E",
     successBg: "#0D2818",
@@ -110,10 +128,15 @@ export const themeC: FocusLockTheme = {
   accent: "Cyan / Electric Teal",
   preview: "🔵",
   colors: {
-    primary: "#06B6D4",
-    primaryDark: "#0284A8",
-    primaryLight: "#67E8F9",
-    primaryMuted: "#041620",
+    primary: "6 182 212",
+    primaryDark: "2 132 168",
+    primaryLight: "103 232 249",
+    primaryMuted: "4 22 32",
+
+    primaryHex: "#06B6D4",
+    primaryDarkHex: "#0284A8",
+    primaryLightHex: "#67E8F9",
+    primaryMutedHex: "#041620",
 
     success: "#34D399",
     successBg: "#052015",
@@ -141,10 +164,15 @@ export const themeD: FocusLockTheme = {
   accent: "Lime / Achievement Green",
   preview: "🟢",
   colors: {
-    primary: "#84CC16",
-    primaryDark: "#4D7C0F",
-    primaryLight: "#BEF264",
-    primaryMuted: "#0D1504",
+    primary: "132 204 22",
+    primaryDark: "77 124 15",
+    primaryLight: "190 242 100",
+    primaryMuted: "13 21 4",
+
+    primaryHex: "#84CC16",
+    primaryDarkHex: "#4D7C0F",
+    primaryLightHex: "#BEF264",
+    primaryMutedHex: "#0D1504",
 
     success: "#86EFAC",
     successBg: "#052010",

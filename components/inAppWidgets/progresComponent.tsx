@@ -43,7 +43,7 @@ const ProgressComponent: React.FC<ProgressComponentProps> = ({
         className="items-center justify-center bg-surface-3 rounded-2xl mr-4"
         style={{ width: 56, height: 56 }}
       >
-        <LockIcon width={24} height={24} color={c.primary} />
+        <LockIcon width={24} height={24} color={c.primaryHex} />
       </View>
 
       {/* Kontener tekstów i paska */}

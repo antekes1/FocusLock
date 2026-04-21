@@ -5,6 +5,8 @@
 //  Injects CSS variables via NativeWind vars() on every render.
 // ─────────────────────────────────────────────────────────────
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { vars } from "nativewind";
 import React, {
   createContext,
   useCallback,
@@ -12,22 +14,20 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { vars } from "nativewind";
 
 import {
+  DEFAULT_THEME,
   type FocusLockTheme,
   type ThemeKey,
   themes,
-  DEFAULT_THEME,
 } from "./themes";
 
 // ─── Types ───────────────────────────────────────────────────
 interface ThemeContextValue {
-  theme:     FocusLockTheme;
-  themeKey:  ThemeKey;
-  setTheme:  (key: ThemeKey) => void;
-  cssVars:   Record<string, string>; // injected via style prop
+  theme: FocusLockTheme;
+  themeKey: ThemeKey;
+  setTheme: (key: ThemeKey) => void;
+  cssVars: Record<string, string>; // injected via style prop
 }
 
 // ─── Context ─────────────────────────────────────────────────
@@ -40,27 +40,27 @@ const STORAGE_KEY = "@focuslock/theme";
 function buildCssVars(t: FocusLockTheme): Record<string, string> {
   const c = t.colors;
   return vars({
-    "--color-primary":        c.primary,
-    "--color-primary-dark":   c.primaryDark,
-    "--color-primary-light":  c.primaryLight,
-    "--color-primary-muted":  c.primaryMuted,
+    "--color-primary": c.primary,
+    "--color-primary-dark": c.primaryDark,
+    "--color-primary-light": c.primaryLight,
+    "--color-primary-muted": c.primaryMuted,
 
-    "--color-success":        c.success,
-    "--color-success-bg":     c.successBg,
-    "--color-error":          c.error,
-    "--color-error-bg":       c.errorBg,
-    "--color-warning":        c.warning,
-    "--color-warning-bg":     c.warningBg,
+    "--color-success": c.success,
+    "--color-success-bg": c.successBg,
+    "--color-error": c.error,
+    "--color-error-bg": c.errorBg,
+    "--color-warning": c.warning,
+    "--color-warning-bg": c.warningBg,
 
-    "--color-bg":             c.bg,
-    "--color-surface":        c.surface,
-    "--color-surface-2":      c.surface2,
-    "--color-surface-3":      c.surface3,
-    "--color-border":         c.border,
+    "--color-bg": c.bg,
+    "--color-surface": c.surface,
+    "--color-surface-2": c.surface2,
+    "--color-surface-3": c.surface3,
+    "--color-border": c.border,
 
-    "--color-text":           c.text,
-    "--color-text-muted":     c.textMuted,
-    "--color-text-faint":     c.textFaint,
+    "--color-text": c.text,
+    "--color-text-muted": c.textMuted,
+    "--color-text-faint": c.textFaint,
   });
 }
 
@@ -82,7 +82,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_KEY, key);
   }, []);
 
-  const theme   = themes[themeKey];
+  const theme = themes[themeKey];
   const cssVars = buildCssVars(theme);
 
   return (
@@ -102,4 +102,4 @@ export function useTheme(): ThemeContextValue {
 }
 
 // ─── Convenience re-export ────────────────────────────────────
-export type { ThemeKey, FocusLockTheme };
+export type { FocusLockTheme, ThemeKey };

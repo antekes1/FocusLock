@@ -11,12 +11,11 @@ module.exports = {
       colors: {
         // Primary accent
         primary: {
-          DEFAULT: "var(--color-primary)",
-          dark: "var(--color-primary-dark)",
-          light: "var(--color-primary-light)",
-          muted: "var(--color-primary-muted)",
+          DEFAULT: "rgb(var(--color-primary) / <alpha-value>)",
+          dark: "rgb(var(--color-primary-dark) / <alpha-value>)",
+          light: "rgb(var(--color-primary-light) / <alpha-value>)",
+          muted: "rgb(var(--color-primary-muted) / <alpha-value>)",
         },
-
         success: {
           DEFAULT: "var(--color-success)",
           bg: "var(--color-success-bg)",

@@ -1,8 +1,9 @@
 import AppButton from "@/components/inAppWidgets/appButton";
 import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
+import StatusBadge from "@/components/inAppWidgets/StatusBadge";
 import { useTheme } from "@/themes";
-import { CheckIcon, Shield } from "lucide-react-native";
+import { CheckIcon, Shield, XCircleIcon } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -15,8 +16,8 @@ export default function Index() {
   return (
     <SafeAreaView className="flex-1 bg-bg px-4 pt-4 text-ink">
       <View className="flex-1 bg-bg text-white">
-        <Text className="felx text-white text-3xl font-bold">Good Morning</Text>
-        <Text className="text-gray-400">
+        <Text className="flex text-white text-3xl font-bold">Good Morning</Text>
+        <Text className="text-ink-muted">
           {dayName}, {monthName} {now.getDate()}
         </Text>
         <ProgressComponent
@@ -47,14 +48,21 @@ export default function Index() {
         </Text>
         <View className="flex border border-border rounded-lg w-full p-1 bg-surface">
           <Text className="flex text-ink p-1 px-2">No task for today</Text>
-          <View className="flex flex-row border-t border-border p-2 px-2 items-center justify-between mt-1">
+          <View className="flex flex-row border-t border-border p-2 px-2 items-center justify-between mt-1 ">
             <View className="felx flex-row items-center">
               <View className="flex border rounded-sm bg-primary border-border p-1">
                 <Shield size={20} className="flex" color={"#000000"} />
               </View>
-              <View className="flex flex-col ml-2">
-                <Text className="flex text-ink ">INF. 02 Test exam</Text>
-                <Text className="flex text-ink">veryficated</Text>
+              <View className="flex-col justify-start ml-2">
+                <Text className="text-md ml-1 text-white">
+                  INF. 02 Test exam
+                </Text>
+                <StatusBadge
+                  variant="primary"
+                  text="Rejected"
+                  icon={<XCircleIcon size={14} color={c.primaryHex} />}
+                  className="self-start mt-1"
+                />
               </View>
             </View>
             <AppButton
