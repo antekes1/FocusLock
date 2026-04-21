@@ -1,8 +1,8 @@
+import AppButton from "@/components/inAppWidgets/appButton";
 import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
 import { useTheme } from "@/themes";
-import { Button } from "@react-navigation/elements";
-import { Shield } from "lucide-react-native";
+import { CheckIcon, Shield } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -47,7 +47,7 @@ export default function Index() {
         </Text>
         <View className="flex border border-border rounded-lg w-full p-1 bg-surface">
           <Text className="flex text-ink p-1 px-2">No task for today</Text>
-          <View className="flex flex-row border-b border-border p-2 px-2 items-center justify-between">
+          <View className="flex flex-row border-t border-border p-2 px-2 items-center justify-between mt-1">
             <View className="felx flex-row items-center">
               <View className="flex border rounded-sm bg-primary border-border p-1">
                 <Shield size={20} className="flex" color={"#000000"} />
@@ -57,7 +57,11 @@ export default function Index() {
                 <Text className="flex text-ink">veryficated</Text>
               </View>
             </View>
-            <Button>test</Button>
+            <AppButton
+              variant="default"
+              text="Mark Done"
+              icon={<CheckIcon size={16} color={c.text} />}
+            />
           </View>
         </View>
       </View>
