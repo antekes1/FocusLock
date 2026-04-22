@@ -24,7 +24,7 @@ const TaskComponent: React.FC<TasksWidgetProps> = ({
 }) => {
   return (
     <View
-      className={`bg-[#161812] border border-[#23281c] p-4 ${className}`}
+      className={`bg-bg border border-border p-4 ${className}`}
       style={{
         borderRadius: 20,
         width: width,
@@ -33,7 +33,7 @@ const TaskComponent: React.FC<TasksWidgetProps> = ({
       }}
     >
       <Text
-        className="text-[#5b634d] font-bold text-xs uppercase"
+        className="text-ink-muted font-bold text-xs uppercase"
         style={{ letterSpacing: 1.5 }}
       >
         {text}
@@ -50,7 +50,7 @@ const TaskComponent: React.FC<TasksWidgetProps> = ({
         {taskCount}
       </Text>
 
-      <Text className="text-[#8a917f] text-sm font-medium">{subtext}</Text>
+      <Text className="text-ink-muted text-sm font-medium">{subtext}</Text>
     </View>
   );
 };

@@ -88,7 +88,7 @@ export const themeA: FocusLockTheme = {
 // ─── B · Amber Fire ─────────────────────────────────────────
 export const themeB: FocusLockTheme = {
   key: "b",
-  name: "Amber",
+  name: "b",
   accent: "Amber / Fire",
   preview: "🟡",
   colors: {
