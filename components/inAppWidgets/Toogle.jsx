@@ -2,7 +2,7 @@ import { useTheme } from "@/src/themes/ThemeContext";
 import { useRef, useState } from "react";
 import { Animated, Pressable } from "react-native";
 
-export default function Toggle() {
+export default function Toggle({ onPress }) {
   const [enabled, setEnabled] = useState(false);
   const anim = useRef(new Animated.Value(0)).current;
 
@@ -17,6 +17,10 @@ export default function Toggle() {
     }).start();
 
     setEnabled(!enabled);
+
+    if (onPress) {
+      onPress();
+    }
   };
 
   const translateX = anim.interpolate({

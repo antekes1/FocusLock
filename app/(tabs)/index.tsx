@@ -3,8 +3,9 @@ import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
 import StatusBadge from "@/components/inAppWidgets/StatusBadge";
 import { useTheme } from "@/themes";
+import { Link } from "expo-router";
 import { CheckIcon, Shield, XCircleIcon } from "lucide-react-native";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Index() {
@@ -72,6 +73,11 @@ export default function Index() {
             />
           </View>
         </View>
+        <Link href="./elements/onboarding/Onboarding" asChild>
+          <Pressable>
+            <Text className="flex text-ink">Go to Onboarding</Text>
+          </Pressable>
+        </Link>
       </View>
     </SafeAreaView>
   );
