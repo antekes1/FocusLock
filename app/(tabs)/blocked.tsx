@@ -1,3 +1,4 @@
+import AppBlockerPicker from "@/components/appPicker";
 import Toggle from "@/components/inAppWidgets/Toogle";
 import { Feather } from "@expo/vector-icons";
 import React, { useState } from "react";
@@ -6,7 +7,6 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -21,6 +21,7 @@ const initialApps = [
 
 const Blocked = () => {
   const [apps, setApps] = useState(initialApps);
+  const [blockedApps, setBlockedApps] = useState([]);
   const [newAppName, setNewAppName] = useState("");
 
   const toggleBlock = (id: any) => {
@@ -64,19 +65,13 @@ const Blocked = () => {
         </View>
 
         {/* Add New App */}
-        <View className="px-5 mb-6 flex-row items-center gap-3">
-          <View className="flex-1 bg-neutral-900 rounded-xl px-4 py-3 border border-neutral-800 flex-row items-center">
-            <Feather name="search" size={18} color="#6b7280" className="mr-2" />
-            <TextInput
-              className="flex-1 text-white ml-2 placeholder:text-gray-500"
-              placeholder="Add app to block..."
-              placeholderTextColor="#6b7280"
-              value={newAppName}
-              onChangeText={setNewAppName}
-              onSubmitEditing={addApp}
-            />
-          </View>
-        </View>
+        <AppBlockerPicker
+          blockedApps={blockedApps}
+          onAddApp={(app) => setBlockedApps((prev) => [...prev, app])}
+          onRemoveApp={(app) =>
+            setBlockedApps((prev) => prev.filter((b) => b.id !== app.id))
+          }
+        />
 
         {/* Blocked Apps List */}
         <ScrollView
