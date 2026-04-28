@@ -1,9 +1,11 @@
+import { useTheme } from "@/src/themes/ThemeContext";
 import { Feather } from "@expo/vector-icons";
+import { ExpoAndroidAppList } from "expo-android-app-list";
+import { Image } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Linking,
   Modal,
   Platform,
@@ -12,19 +14,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-// ✅ FIX 1: SafeAreaView z właściwej paczki
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// ─── Android: lazy import ─────────────────────────────────────────────────────
-let InstalledApps = null;
-if (Platform.OS === "android") {
-  try {
-    InstalledApps = require("react-native-launcher-kit").InstalledApps;
-  } catch {
-    console.warn("[AppBlockerPicker] react-native-launcher-kit not linked");
-  }
-}
-
+// ─── Zablokowane na twardo w iOS (URL Schemes) ───────────────────────────────
 const IOS_APPS = [
   {
     id: "instagram",
@@ -108,17 +100,118 @@ const IOS_APPS = [
   { id: "threads", label: "Threads", scheme: "barcelona://", color: "#000000" },
 ];
 
-// ─── Komponent ikony ──────────────────────────────────────────────────────────
-function AppIcon({ label, iconUri, color, size = 44 }) {
-  const initials = (label ?? "??").slice(0, 2).toUpperCase();
+// ─── Pomocnicze funkcja generująca kolor ──────────────────────────────────────
+function stringToColor(str = "") {
+  const palette = [
+    "#3b82f6",
+    "#8b5cf6",
+    "#ec4899",
+    "#ef4444",
+    "#f97316",
+    "#22c55e",
+    "#14b8a6",
+    "#eab308",
+  ];
+  let hash = 0;
+  for (let i = 0; i < str.length; i++)
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  return palette[Math.abs(hash) % palette.length];
+}
+
+// ─── Filtr systemowych serwisów Android ──────────────────────────────────────
+const SYSTEM_PREFIXES = [
+  "com.android.",
+  "android.",
+  "com.google.android.gms",
+  "com.google.android.gsf",
+  "com.google.android.providers",
+  "com.google.android.ext.",
+  "com.google.android.syncadapters",
+  "com.google.android.permissioncontroller",
+  "com.google.android.networkstack",
+  "com.google.android.captiveportallogin",
+  "com.google.android.configupdater",
+  "com.qualcomm.",
+  "com.mediatek.",
+  "com.qti.",
+  "com.sec.android.",
+  "com.samsung.android.providers",
+  "com.samsung.android.service",
+  "com.huawei.android.",
+  "com.miui.system",
+  "com.xiaomi.xmsf",
+  "com.lge.lg",
+  "com.motorola.ccc",
+];
+
+const SYSTEM_EXACT = new Set([
+  "android",
+  "com.android",
+  "com.google.android.gms",
+  "com.google.android.gsf",
+  "com.google.android.webview",
+  "com.google.android.ext.shared",
+  "com.android.chrome",
+]);
+
+const WHITELIST = new Set([
+  "com.google.android.youtube",
+  "com.google.android.gm",
+  "com.google.android.apps.maps",
+  "com.google.android.apps.photos",
+  "com.google.android.calendar",
+  "com.google.android.keep",
+  "com.google.android.music",
+  "com.google.android.apps.docs",
+  "com.google.android.apps.translate",
+  "com.google.android.apps.tachyon",
+  "com.google.android.dialer",
+  "com.google.android.contacts",
+  "com.android.chrome",
+]);
+
+function isUserApp({ packageName, appName: label }) {
+  if (!packageName || !label) return false;
+  if (WHITELIST.has(packageName)) return true;
+  if (SYSTEM_EXACT.has(packageName)) return false;
+  if (SYSTEM_PREFIXES.some((prefix) => packageName.startsWith(prefix)))
+    return false;
+  if (label === packageName) return false;
+  if (/^[a-z][a-z0-9.]+$/.test(label) && label.length > 20) return false;
+  return true;
+}
+
+// ─── Komponent ikony z Lazy Loading ───────────────────────────────────────────
+function AppIcon({ packageName, label, color, size = 44 }) {
+  const [iconUri, setIconUri] = useState(null);
   const radius = size * 0.22;
+  const initials = (label ?? "??").slice(0, 2).toUpperCase();
+
+  useEffect(() => {
+    if (!packageName || Platform.OS !== "android") return;
+    let cancelled = false;
+
+    // ✅ FIX: getAppIcon przyjmuje tylko 1 argument (packageName)
+    ExpoAndroidAppList.getAppIcon(packageName)
+      .then((b64) => {
+        if (!cancelled && b64 && b64.length > 0) {
+          setIconUri(`data:image/png;base64,${b64}`);
+        }
+      })
+      .catch(() => {}); // cicha obsługa błędu jeśli ikony faktycznie nie ma
+
+    return () => {
+      cancelled = true;
+    };
+  }, [packageName]);
 
   if (iconUri) {
     return (
       <Image
         source={{ uri: iconUri }}
+        cachePolicy="memory-disk"
         style={{ width: size, height: size, borderRadius: radius }}
-        resizeMode="cover"
+        contentFit="cover"
       />
     );
   }
@@ -141,8 +234,8 @@ function AppIcon({ label, iconUri, color, size = 44 }) {
   );
 }
 
-// ─── Wiersz pojedynczej aplikacji ─────────────────────────────────────────────
-const AppItem = React.memo(({ app, selected, onToggle }) => (
+// ─── Komponent elementu listy ────────────────────────────────────────────────
+const AppItem = React.memo(({ app, selected, onToggle, themeColors }) => (
   <TouchableOpacity
     onPress={() => onToggle(app)}
     activeOpacity={0.7}
@@ -154,13 +247,13 @@ const AppItem = React.memo(({ app, selected, onToggle }) => (
       marginHorizontal: 8,
       marginBottom: 4,
       borderRadius: 16,
-      // ✅ FIX 2: style zamiast className dla warunkowego tła
       backgroundColor: selected ? "#262626" : "transparent",
     }}
   >
+    {/* ✅ FIX: Poprawny rozmiar 46 i przekazanie packageName */}
     <AppIcon
+      packageName={app.packageName}
       label={app.label}
-      iconUri={app.iconUri}
       color={app.color}
       size={46}
     />
@@ -172,21 +265,12 @@ const AppItem = React.memo(({ app, selected, onToggle }) => (
       >
         {app.label}
       </Text>
-      {app.packageName ? (
-        <Text
-          style={{ color: "#6b7280", fontSize: 12, marginTop: 2 }}
-          numberOfLines={1}
-        >
-          {app.packageName}
-        </Text>
-      ) : app.scheme ? (
-        <Text
-          style={{ color: "#4b5563", fontSize: 12, marginTop: 2 }}
-          numberOfLines={1}
-        >
-          {app.scheme}
-        </Text>
-      ) : null}
+      <Text
+        style={{ color: "#6b7280", fontSize: 12, marginTop: 2 }}
+        numberOfLines={1}
+      >
+        {app.packageName}
+      </Text>
     </View>
 
     <View
@@ -197,16 +281,16 @@ const AppItem = React.memo(({ app, selected, onToggle }) => (
         borderWidth: 2,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: selected ? "#3b82f6" : "transparent",
-        borderColor: selected ? "#3b82f6" : "#525252",
+        backgroundColor: selected ? themeColors.primaryHex : "transparent",
+        borderColor: selected ? themeColors.primaryHex : "#525252",
       }}
     >
-      {selected && <Feather name="check" size={11} color="#fff" />}
+      {selected && <Feather name="check" size={11} color={themeColors.text} />}
     </View>
   </TouchableOpacity>
 ));
 
-// ─── Główny komponent ─────────────────────────────────────────────────────────
+// ─── Komponent główny Picker ─────────────────────────────────────────────────
 export default function AppBlockerPicker({
   blockedApps = [],
   onAddApp,
@@ -228,26 +312,16 @@ export default function AppBlockerPicker({
       try {
         let result = [];
 
-        if (Platform.OS === "android" && InstalledApps) {
-          const raw = await InstalledApps.getSortedApps({
-            includeVersion: false,
-            includeAccentColor: true,
-          });
-          result = raw.map((a) => ({
+        if (Platform.OS === "android") {
+          const raw = await ExpoAndroidAppList.getAll();
+          const userApps = raw.filter(isUserApp);
+
+          result = userApps.map((a) => ({
             id: a.packageName,
-            label: a.label,
+            label: a.appName,
             packageName: a.packageName,
-            iconUri: a.icon
-              ? a.icon.startsWith("/")
-                ? `file://${a.icon}`
-                : `data:image/png;base64,${a.icon}`
-              : null,
-            color: a.accentColor ?? "#374151",
+            color: stringToColor(a.packageName),
           }));
-        } else if (Platform.OS === "android" && !InstalledApps) {
-          throw new Error(
-            "react-native-launcher-kit nie jest zlinkowany.\nUruchom: npx expo run:android",
-          );
         } else {
           const checked = await Promise.all(
             IOS_APPS.map(async (app) => {
@@ -295,9 +369,11 @@ export default function AppBlockerPicker({
     [isBlocked, onAddApp, onRemoveApp],
   );
 
+  const { themeKey, setTheme, theme } = useTheme();
+  const c = theme.colors;
+
   return (
     <>
-      {/* TRIGGER + CHIPSY */}
       <View style={{ paddingHorizontal: 20, marginBottom: 24 }}>
         {blockedApps.length > 0 && (
           <View
@@ -325,8 +401,8 @@ export default function AppBlockerPicker({
                 }}
               >
                 <AppIcon
+                  packageName={app.packageName}
                   label={app.label}
-                  iconUri={app.iconUri}
                   color={app.color}
                   size={22}
                 />
@@ -346,7 +422,6 @@ export default function AppBlockerPicker({
           </View>
         )}
 
-        {/* ✅ FIX 3: style zamiast className — gwarantowany kolor tekstu */}
         <TouchableOpacity
           onPress={() => setOpen(true)}
           activeOpacity={0.7}
@@ -372,16 +447,13 @@ export default function AppBlockerPicker({
         </TouchableOpacity>
       </View>
 
-      {/* MODAL */}
       <Modal
         visible={open}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => setOpen(false)}
       >
-        {/* ✅ FIX 1: SafeAreaView z react-native-safe-area-context */}
         <SafeAreaView style={{ flex: 1, backgroundColor: "#030712" }}>
-          {/* Nagłówek */}
           <View
             style={{
               flexDirection: "row",
@@ -416,7 +488,6 @@ export default function AppBlockerPicker({
             </TouchableOpacity>
           </View>
 
-          {/* Info iOS */}
           {Platform.OS === "ios" && (
             <View
               style={{
@@ -435,12 +506,12 @@ export default function AppBlockerPicker({
               <Feather
                 name="info"
                 size={13}
-                color="#3b82f6"
+                color={c.primaryHex}
                 style={{ marginTop: 1 }}
               />
               <Text
                 style={{
-                  color: "#60a5fa",
+                  color: c.primaryHex,
                   fontSize: 12,
                   flex: 1,
                   lineHeight: 20,
@@ -453,7 +524,6 @@ export default function AppBlockerPicker({
             </View>
           )}
 
-          {/* Wyszukiwarka */}
           <View
             style={{
               marginHorizontal: 16,
@@ -492,12 +562,11 @@ export default function AppBlockerPicker({
                 marginBottom: 4,
               }}
             >
-              Wybrano: {blockedApps.length} aplikacj
-              {blockedApps.length === 1 ? "ę" : "e"}
+              Choosen: {blockedApps.length} app
+              {blockedApps.length === 1 ? "" : "s"}
             </Text>
           )}
 
-          {/* Lista / Loader / Błąd */}
           {loading ? (
             <View
               style={{
@@ -564,6 +633,7 @@ export default function AppBlockerPicker({
                   app={item}
                   selected={isBlocked(item)}
                   onToggle={handleToggle}
+                  themeColors={c}
                 />
               )}
               keyboardShouldPersistTaps="handled"
@@ -580,7 +650,6 @@ export default function AppBlockerPicker({
             />
           )}
 
-          {/* Przycisk potwierdzenia */}
           {blockedApps.length > 0 && (
             <View
               style={{
@@ -597,19 +666,20 @@ export default function AppBlockerPicker({
               }}
             >
               <TouchableOpacity
+                className="flex bg-primary"
                 onPress={() => setOpen(false)}
                 style={{
-                  backgroundColor: "#2563eb",
                   borderRadius: 16,
                   paddingVertical: 14,
                   alignItems: "center",
                 }}
               >
                 <Text
-                  style={{ color: "#fff", fontWeight: "600", fontSize: 16 }}
+                  className="flex text-ink"
+                  style={{ fontWeight: "600", fontSize: 16 }}
                 >
-                  Potwierdź ({blockedApps.length} apk
-                  {blockedApps.length === 1 ? "ę" : "i"})
+                  Add ({blockedApps.length} app
+                  {blockedApps.length === 1 ? "" : "s"})
                 </Text>
               </TouchableOpacity>
             </View>
