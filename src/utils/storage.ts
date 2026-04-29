@@ -1,4 +1,4 @@
-// utils/storage.ts
+import { createMMKV } from "react-native-mmkv";
 
-// Tworzymy i eksportujemy jedną, globalną instancję bazy MMKV
-export const storage = new MMKV();
+// W v4 zamiast 'new MMKV()' wywołujemy 'createMMKV()'
+export const storage = createMMKV();

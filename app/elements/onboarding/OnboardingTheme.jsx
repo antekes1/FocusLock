@@ -1,5 +1,7 @@
 import { useTheme } from "@/src/themes/ThemeContext";
+import { storage } from "@/src/utils/storage";
 import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import {
   Pressable,
   ScrollView,
@@ -39,7 +41,12 @@ const themes = [
 const OnboardingTheme = () => {
   const { themeKey, setTheme, theme } = useTheme();
   const c = theme.colors;
+  const router = useRouter();
   // const [themeKey, setTheme] = useState("d"); // Domyślnie wybrany motyw Lime
+
+  const handleFinishOnboarding = () => {
+    storage.set("hasSeenOnboarding", true);
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-neutral-950">
@@ -47,7 +54,6 @@ const OnboardingTheme = () => {
         contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Górna sekcja z ikoną i nagłówkami (ZACHOWANA) */}
         <View className="items-center px-6 pt-16 pb-6">
           {/* Główna ikona */}
           <View className="w-24 h-24 bg-primary rounded-2xl items-center justify-center mb-6 shadow-[0_0_30px_rgba(163,230,53,0.3)]">
@@ -121,6 +127,9 @@ const OnboardingTheme = () => {
       {/* Dolny przycisk akcji */}
       <View className="px-6 pb-8 pt-4 bg-neutral-950">
         <TouchableOpacity
+          onPress={() => {
+            handleFinishOnboarding();
+          }}
           className="w-full bg-primary rounded-2xl py-4 flex-row justify-center items-center"
           activeOpacity={0.8}
         >
