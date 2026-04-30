@@ -4,118 +4,111 @@ import { SQLiteDatabase } from "expo-sqlite";
 export async function initializeDatabase(db: SQLiteDatabase) {
   try {
     await db.execAsync("PRAGMA journal_mode = WAL;");
+    await db.execAsync("PRAGMA foreign_keys = ON;");
 
-    // 1. Tabela GŁÓWNA: Zadania
+    // --- CZYSZCZENIE BAZY (Do usunięcia w produkcji) ---
+    await db.execAsync("DROP TABLE IF EXISTS TaskProofs;");
+    await db.execAsync("DROP TABLE IF EXISTS TaskHistory;");
+    await db.execAsync("DROP TABLE IF EXISTS BlockingLogs;");
+    await db.execAsync("DROP TABLE IF EXISTS Tasks;");
+    // ---------------------------------------------------
+
+    // 1. Tabela GŁÓWNA: Definicje Zadań (Szablony)
     await db.execAsync(`
-        CREATE TABLE IF NOT EXISTS Tasks (
+      CREATE TABLE IF NOT EXISTS Tasks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
         description TEXT,
-
-        aiPrompt TEXT, 
-        
-        referenceImageUri TEXT, 
-        
+        aiPrompt TEXT,
+        referenceImageUri TEXT,
         type TEXT CHECK(type IN ('MANUAL', 'AI_VERIFIED')) NOT NULL,
-        status TEXT DEFAULT 'PENDING',
+        
+        -- NOWE POLA: Harmonogram zadania
+        recurrence TEXT CHECK(recurrence IN ('ALWAYS', 'DATE_RANGE')) DEFAULT 'ALWAYS',
+        startDate DATE, -- Wypełnione jeśli recurrence = 'DATE_RANGE' (YYYY-MM-DD)
+        endDate DATE,   -- Wypełnione jeśli recurrence = 'DATE_RANGE' (YYYY-MM-DD)
+        
         deadline TIME,
         allowSkip BOOLEAN DEFAULT 0,
+        isActive BOOLEAN DEFAULT 1, -- Pozwala "usunąć" zadanie bez usuwania jego historii
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
-        );
       );
     `);
 
-    // 2. Tabela: Dowody (Proofs)
-    // Trzyma informacje o zdjęciach/screenshotach dla zadań AI_VERIFIED
+    // 2. NOWA Tabela: Historia Zadań na dany dzień
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS TaskHistory (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        taskId INTEGER NOT NULL,
+        date DATE NOT NULL, -- Data wykonania (np. '2026-04-30')
+        status TEXT CHECK(status IN ('PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED')) DEFAULT 'PENDING',
+        completedAt DATETIME,
+        FOREIGN KEY(taskId) REFERENCES Tasks(id) ON DELETE CASCADE,
+        UNIQUE(taskId, date) -- Zapobiega dublowaniu tego samego zadania w jednym dniu!
+      );
+    `);
+
+    // 3. Tabela: Dowody
+    // ZMIANA: Dowód przypinamy do konkretnego wpisu w historii, a nie do definicji zadania!
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS TaskProofs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        taskId INTEGER NOT NULL,
+        taskHistoryId INTEGER NOT NULL,
         proofType TEXT CHECK(proofType IN ('SCREENSHOT', 'CAMERA')) NOT NULL,
         imageUri TEXT NOT NULL,
         exifTimestamp DATETIME,
         aiFeedback TEXT,
         verifiedAt DATETIME,
-        FOREIGN KEY(taskId) REFERENCES Tasks(id) ON DELETE CASCADE
+        FOREIGN KEY(taskHistoryId) REFERENCES TaskHistory(id) ON DELETE CASCADE
       );
     `);
 
-    // 3. Tabela: Historia Blokad (Daily Logs)
-    // Służy do śledzenia "active window" i tego czy blokada przeszła na kolejny dzień
-    await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS BlockingLogs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        date DATE UNIQUE NOT NULL,
-        tasksCompleted INTEGER DEFAULT 0,
-        totalTasks INTEGER NOT NULL,
-        wasBlocked BOOLEAN DEFAULT 0,
-        carriedOver BOOLEAN DEFAULT 0
-      );
-    `);
-
-    // -------------------------------------------------------------
-    // SEEDING (Opcjonalnie): Przykładowe dane tylko przy pierwszym starcie
-    // -------------------------------------------------------------
-
+    // 4. Seeding testowy
     const tasksCount = await db.getFirstAsync<{ count: number }>(
       "SELECT COUNT(*) as count FROM Tasks",
     );
 
     if (tasksCount?.count === 0) {
-      console.log("Brak danych, dodaję przykładowe zadania FocusLock...");
+      const today = new Date().toISOString().split("T")[0]; // np. '2026-04-30'
 
-      await db.runAsync(
-        `INSERT INTO Tasks (title, description, type, status, deadline, allowSkip) 
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          "Posprzątaj biurko",
-          "Ułóż książki i wyrzuć śmieci",
-          "MANUAL",
-          "COMPLETED",
-          "20:00",
-          1,
-        ],
+      // Dodajemy zadanie STAŁE
+      const task1 = await db.runAsync(
+        `INSERT INTO Tasks (title, type, recurrence, allowSkip) VALUES (?, ?, ?, ?)`,
+        ["Posprzątaj biurko", "MANUAL", "ALWAYS", 1],
       );
 
-      const aiTaskResult = await db.runAsync(
-        `INSERT INTO Tasks (title, description, type, status, deadline, allowSkip) 
-         VALUES (?, ?, ?, ?, ?, ?)`,
+      // Dodajemy zadanie OKRESOWE (np. przygotowania do matury w maju)
+      const task2 = await db.runAsync(
+        `INSERT INTO Tasks (title, type, recurrence, startDate, endDate, deadline) VALUES (?, ?, ?, ?, ?, ?)`,
         [
-          "Zrób notatki z matematyki",
-          "Rozwiąż całki na kartce",
+          "Test maturalny z matematyki",
           "AI_VERIFIED",
-          "PENDING_VERIFICATION",
+          "DATE_RANGE",
+          "2026-04-01",
+          "2026-05-30",
           "22:00",
-          0,
-        ],
-      );
-      await db.runAsync(
-        `INSERT INTO TaskProofs (taskId, proofType, imageUri, exifTimestamp) 
-         VALUES (?, ?, ?, ?)`,
-        [
-          aiTaskResult.lastInsertRowId,
-          "CAMERA",
-          "file:///data/user/0/com.focuslock/cache/Camera/math_notes_123.jpg",
-          "2026-04-29T21:05:10",
         ],
       );
 
-      await db.runAsync(
-        `INSERT INTO Tasks (title, description, type, status, deadline, allowSkip) 
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          "Wynik testu z Duolingo",
-          "Zrób jedną lekcję hiszpańskiego",
-          "AI_VERIFIED",
-          "PENDING",
-          "23:59",
-          0,
-        ],
+      // Zapisujemy, że użytkownik dzisiaj już wykonał zadanie ze sprzątaniem
+      // await db.runAsync(
+      //   `INSERT INTO TaskHistory (taskId, date, status, completedAt) VALUES (?, ?, ?, ?)`,
+      //   [task1.lastInsertRowId, today, "COMPLETED", new Date().toISOString()],
+      // );
+
+      // Zapisujemy, że na dzisiaj matematyka oczekuje na weryfikację
+      const history2 = await db.runAsync(
+        `INSERT INTO TaskHistory (taskId, date, status) VALUES (?, ?, ?)`,
+        [task2.lastInsertRowId, today, "PENDING_VERIFICATION"],
       );
 
-      console.log("Przykładowe modele gotowe!");
+      // Dodajemy zdjęcie do dzisiejszej historii matematyki
+      await db.runAsync(
+        `INSERT INTO TaskProofs (taskHistoryId, proofType, imageUri) VALUES (?, ?, ?)`,
+        [history2.lastInsertRowId, "CAMERA", "file:///fake/path.jpg"],
+      );
     }
   } catch (error) {
-    console.error("Błąd inicjalizacji bazy SQLite:", error);
+    console.error("Błąd inicjalizacji bazy:", error);
   }
 }

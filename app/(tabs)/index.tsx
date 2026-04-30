@@ -2,8 +2,15 @@ import AppButton from "@/components/inAppWidgets/appButton";
 import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
 import StatusBadge from "@/components/inAppWidgets/StatusBadge";
+import {
+  getTasksForToday,
+  markTaskCompleted,
+} from "@/src/database/taskService";
+import { TodayTask } from "@/src/database/types";
 import { useTheme } from "@/themes";
+import { useSQLiteContext } from "expo-sqlite";
 import { CheckIcon, Shield, XCircleIcon } from "lucide-react-native";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -13,6 +20,44 @@ export default function Index() {
   const now = new Date();
   const dayName = now.toLocaleDateString("en-US", { weekday: "long" });
   const monthName = now.toLocaleDateString("en-US", { month: "long" });
+  const db = useSQLiteContext();
+
+  const [tasks, setTasks] = useState<TodayTask[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadTasks = async () => {
+    try {
+      // Wywołujemy czystą funkcję serwisową!
+      const result = await getTasksForToday(db);
+      setTasks(result);
+    } catch (error) {
+      console.error("Błąd ładowania zadań z serwisu:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadTasks();
+  }, []);
+
+  const handleTaskPress = async (task: TodayTask) => {
+    if (task.currentStatus === "COMPLETED") return;
+    if (task.type === "MANUAL") {
+      try {
+        // Używamy też funkcji serwisowej do aktualizacji
+        await markTaskCompleted(db, task.historyId);
+        // Odświeżamy lokalnie listę
+        loadTasks();
+      } catch (error) {
+        console.error("Błąd przy aktualizacji statusu:", error);
+      }
+    } else {
+      // AI_VERIFIED
+      alert(`To zadanie wymaga zdjęcia! Promt AI: ${task.aiPrompt}`);
+    }
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-bg px-4 pt-4 text-ink">
       <View className="flex-1 bg-bg text-white">
@@ -47,30 +92,71 @@ export default function Index() {
           Daily Tasks
         </Text>
         <View className="flex border border-border rounded-lg w-full p-1 bg-surface">
-          <Text className="flex text-ink p-1 px-2">No task for today</Text>
-          <View className="flex flex-row border-t border-border p-2 px-2 items-center justify-between mt-1 ">
-            <View className="felx flex-row items-center">
-              <View className="flex border rounded-sm bg-primary border-border p-1">
-                <Shield size={20} className="flex" color={"#000000"} />
-              </View>
-              <View className="flex-col justify-start ml-2">
-                <Text className="text-md ml-1 text-white">
-                  INF. 02 Test exam
-                </Text>
-                <StatusBadge
-                  variant="primary"
-                  text="Rejected"
-                  icon={<XCircleIcon size={14} color={c.primaryHex} />}
-                  className="self-start mt-1"
-                />
-              </View>
-            </View>
-            <AppButton
-              variant="default"
-              text="Mark Done"
-              icon={<CheckIcon size={16} color={c.text} />}
-            />
-          </View>
+          {tasks.length === 0 ? (
+            <Text className="flex text-ink p-1 px-2">No task for today</Text>
+          ) : (
+            tasks.map((task) => {
+              const isCompleted = task.currentStatus === "COMPLETED";
+
+              return (
+                <View
+                  key={task.historyId}
+                  className={`flex flex-row border-t border-border p-2 px-2 items-center justify-between mt-1 ${
+                    isCompleted ? "opacity-60" : ""
+                  }`}
+                >
+                  <View className="felx flex-row items-center">
+                    <View
+                      className={`flex border rounded-sm p-1 border-border bg-primary`}
+                    >
+                      <Shield size={20} className="flex" color={"#000000"} />
+                    </View>
+
+                    <View className="flex-col justify-start ml-2">
+                      <Text
+                        className={`text-md ml-1 ${
+                          isCompleted
+                            ? "text-gray-500 line-through"
+                            : "text-ink"
+                        }`}
+                      >
+                        {task.title}
+                      </Text>
+
+                      {/* 3. Pokazujemy dynamicznego badge'a zależnie od statusu */}
+                      {!isCompleted ? (
+                        <StatusBadge
+                          variant="primary"
+                          text="To Do"
+                          icon={<XCircleIcon size={14} color={c.primaryHex} />}
+                          className="self-start mt-1"
+                        />
+                      ) : (
+                        <StatusBadge
+                          variant="zinc" // np. zielony wariant
+                          text="Done"
+                          icon={<CheckIcon size={14} color={c.success} />} // Podmień na pasujący
+                          className="self-start mt-1"
+                        />
+                      )}
+                    </View>
+                  </View>
+
+                  {!isCompleted && (
+                    <AppButton
+                      variant="default"
+                      text="Mark Done"
+                      icon={<CheckIcon size={16} color={c.text} />}
+                      onPress={() => handleTaskPress(task)}
+                    />
+                  )}
+                </View>
+              );
+            })
+          )}
+          {loading && (
+            <Text className="flex text-ink p-1 px-2">Loading...</Text>
+          )}
         </View>
         {/* <Link href="./elements/onboarding/Onboarding" asChild>
           <Pressable>
