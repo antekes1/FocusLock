@@ -110,3 +110,28 @@ export async function addTask(
   );
   return result.lastInsertRowId;
 }
+
+export async function deactivateTask(
+  db: SQLiteDatabase,
+  taskId: number,
+): Promise<void> {
+  await db.runAsync(
+    `
+    UPDATE Tasks 
+    SET isActive = 0 
+    WHERE id = ?
+  `,
+    [taskId],
+  );
+
+  const today = new Date().toISOString().split("T")[0];
+  await db.runAsync(
+    `
+    DELETE FROM TaskHistory 
+    WHERE taskId = ? 
+      AND date >= ? 
+      AND status = 'PENDING'
+  `,
+    [taskId, today],
+  );
+}

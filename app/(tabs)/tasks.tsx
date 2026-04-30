@@ -1,4 +1,9 @@
-import { addTask, getTasksForToday } from "@/src/database/taskService";
+import CustomAlert, { AlertButton } from "@/components/CustomAlert";
+import {
+  addTask,
+  deactivateTask,
+  getTasksForToday,
+} from "@/src/database/taskService";
 import { RecurrenceType, TaskType, TodayTask } from "@/src/database/types";
 import { Feather } from "@expo/vector-icons";
 import { useSQLiteContext } from "expo-sqlite";
@@ -43,6 +48,17 @@ const Tasks = () => {
   const [startDate, setStartDate] = useState(new Date());
   const [endDate, setEndDate] = useState(new Date());
 
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    buttons: AlertButton[];
+  }>({
+    visible: false,
+    title: "",
+    message: "",
+    buttons: [],
+  });
   // Sterowanie widocznością systemowych pickerów daty
   const [showPicker, setShowPicker] = useState<"START" | "END" | null>(null);
 
@@ -74,7 +90,7 @@ const Tasks = () => {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"], // lub użyj ImagePicker.MediaTypeOptions.Images w TS
+      mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.8,
     });
@@ -139,6 +155,26 @@ const Tasks = () => {
     }
   };
 
+  const deleteTask = (taskId: number) => {
+    setAlertConfig({
+      visible: true,
+      title: "Delete Task",
+      message:
+        "Are you sure you want to delete this task? Past history will be kept.",
+      buttons: [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            await deactivateTask(db, taskId);
+            await loadTasks();
+          },
+        },
+      ],
+    });
+  };
+
   const resetForm = () => {
     setTaskTitle("");
     setTaskDesc("");
@@ -151,13 +187,13 @@ const Tasks = () => {
   };
 
   const toggleComplete = (id: any) => {};
-  const deleteTask = (id: any) => {
-    setTasks(tasks.filter((task) => task.id !== id));
-  };
 
   return (
     <SafeAreaView className="flex-1 bg-bg">
-      {/* ... [Twoje UI listy zadań z poprzedniej wiadomości pozostaje bez zmian] ... */}
+      <View className="px-5 pt-6 pb-4">
+        <Text className="text-ink text-3xl font-bold mb-1">Tasks</Text>
+        <Text className="text-ink-muted text-sm">Your tasks to complete</Text>
+      </View>
 
       {/* Przycisk otwierający Modal na liście */}
       <View className="px-5 mb-6 pt-4">
@@ -173,7 +209,53 @@ const Tasks = () => {
       </View>
 
       <ScrollView className="flex-1 px-5" showsVerticalScrollIndicator={false}>
-        {/* ... [Renderowanie mapy tasks] ... */}
+        {tasks.map((task) => {
+          const isCompleted = task.currentStatus === "COMPLETED";
+          return (
+            <View
+              key={task.historyId} // Używaj historyId jako klucza!
+              className={`flex-row items-center p-4 rounded-xl mb-3 border ${
+                isCompleted ? "border-primary opacity-60" : "border-border"
+              }`}
+            >
+              {/* Checkbox */}
+              <TouchableOpacity
+                onPress={() => toggleComplete(task.id)}
+                className={`w-6 h-6 rounded-xl border mr-3 items-center justify-center ${
+                  isCompleted ? "bg-primary border-primary" : "border-ink-muted"
+                }`}
+              >
+                {isCompleted && <Feather name="check" size={14} color="#000" />}
+              </TouchableOpacity>
+
+              {/* Task Info */}
+              <View className="flex-1">
+                <Text
+                  className={`text-base ${
+                    isCompleted
+                      ? "text-gray-500 line-through"
+                      : "text-ink font-medium"
+                  }`}
+                >
+                  {task.title}
+                </Text>
+                <View className="flex-row items-center mt-1">
+                  <View className="w-2 h-2 rounded-full bg-neutral-700 mr-1.5" />
+                  <Text className={`text-xs text-ink-muted`}>{task.type}</Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-center gap-2">
+                <TouchableOpacity
+                  onPress={() => deleteTask(task.id)}
+                  className="p-2 bg-red-500/10 rounded-lg"
+                >
+                  <Feather name="trash-2" size={16} color="#ef4444" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
       </ScrollView>
 
       {/* --- MODAL DODAWANIA ZADANIA --- */}
@@ -396,6 +478,13 @@ const Tasks = () => {
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
+
+      <CustomAlert
+        {...alertConfig}
+        onDismiss={() =>
+          setAlertConfig((prev) => ({ ...prev, visible: false }))
+        }
+      />
 
       {/* Native Date Picker Component */}
       {showPicker && (

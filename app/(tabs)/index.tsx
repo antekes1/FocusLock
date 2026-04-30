@@ -8,9 +8,10 @@ import {
 } from "@/src/database/taskService";
 import { TodayTask } from "@/src/database/types";
 import { useTheme } from "@/themes";
+import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { CheckIcon, Shield, XCircleIcon } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -37,17 +38,17 @@ export default function Index() {
     }
   };
 
-  useEffect(() => {
-    loadTasks();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadTasks();
+    }, []),
+  );
 
   const handleTaskPress = async (task: TodayTask) => {
     if (task.currentStatus === "COMPLETED") return;
     if (task.type === "MANUAL") {
       try {
-        // Używamy też funkcji serwisowej do aktualizacji
         await markTaskCompleted(db, task.historyId);
-        // Odświeżamy lokalnie listę
         loadTasks();
       } catch (error) {
         console.error("Błąd przy aktualizacji statusu:", error);
