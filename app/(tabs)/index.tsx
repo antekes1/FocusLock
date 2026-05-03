@@ -96,17 +96,17 @@ export default function Index() {
           {tasks.length === 0 ? (
             <Text className="flex text-ink p-1 px-2">No task for today</Text>
           ) : (
-            tasks.map((task) => {
+            tasks.map((task, index) => {
               const isCompleted = task.currentStatus === "COMPLETED";
 
               return (
                 <View
                   key={task.historyId}
-                  className={`flex flex-row border-t border-border p-2 px-2 items-center justify-between mt-1 ${
+                  className={`flex flex-row ${index !== 0 ? "border-t" : ""} border-border w-full p-2 px-2 items-center justify-between mt-1 ${
                     isCompleted ? "opacity-60" : ""
                   }`}
                 >
-                  <View className="felx flex-row items-center">
+                  <View className="felx flex-row items-center max-w-[68%] mr-1">
                     <View
                       className={`flex border rounded-sm p-1 border-border bg-primary`}
                     >
@@ -134,9 +134,9 @@ export default function Index() {
                         />
                       ) : (
                         <StatusBadge
-                          variant="zinc" // np. zielony wariant
+                          variant="zinc"
                           text="Done"
-                          icon={<CheckIcon size={14} color={c.success} />} // Podmień na pasujący
+                          icon={<CheckIcon size={14} color={c.success} />}
                           className="self-start mt-1"
                         />
                       )}
@@ -147,6 +147,7 @@ export default function Index() {
                     <AppButton
                       variant="default"
                       text="Mark Done"
+                      className="flex max-w-[32%] mr-1"
                       icon={<CheckIcon size={16} color={c.text} />}
                       onPress={() => handleTaskPress(task)}
                     />
