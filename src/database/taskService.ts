@@ -1,6 +1,12 @@
 // src/database/taskService.ts
 import { SQLiteDatabase } from "expo-sqlite";
-import { RecurrenceType, TaskType, TodayTask } from "./types";
+import {
+  HistoryItem,
+  HistoryStats,
+  RecurrenceType,
+  TaskType,
+  TodayTask,
+} from "./types";
 
 export async function getTasksForToday(
   db: SQLiteDatabase,
@@ -134,4 +140,85 @@ export async function deactivateTask(
   `,
     [taskId, today],
   );
+}
+
+export async function getRecentTaskHistory(
+  db: SQLiteDatabase,
+): Promise<HistoryItem[]> {
+  const result = await db.getAllAsync<HistoryItem>(`
+    SELECT 
+      h.id as historyId, 
+      t.title, 
+      t.type, 
+      h.date, 
+      h.status, 
+      h.completedAt 
+    FROM TaskHistory h
+    JOIN Tasks t ON h.taskId = t.id
+    ORDER BY h.date DESC, h.completedAt DESC
+    LIMIT 50;
+  `);
+
+  return result;
+}
+
+export async function getHistoryStats(
+  db: SQLiteDatabase,
+): Promise<HistoryStats> {
+  const streakResult = await db.getAllAsync<{ date: string }>(`
+  SELECT DISTINCT date(date) as date
+  FROM TaskHistory
+  WHERE status = 'COMPLETED'
+  ORDER BY date DESC
+`);
+
+  let streak = 0;
+  const today = new Date();
+  const todayStr = today.toISOString().split("T")[0];
+
+  const hasCompletedToday =
+    streakResult.length > 0 && streakResult[0].date === todayStr;
+  const startOffset = hasCompletedToday ? 0 : 1;
+
+  for (let i = 0; i < streakResult.length; i++) {
+    const expected = new Date(today);
+    expected.setDate(today.getDate() - (i + startOffset));
+    const expectedStr = expected.toISOString().split("T")[0];
+
+    if (streakResult[i].date === expectedStr) {
+      streak++;
+    } else {
+      break;
+    }
+  }
+
+  const stats = await db.getFirstAsync<{
+    completed: number;
+    pendingVerification: number;
+    failed: number;
+    total: number;
+  }>(`
+    SELECT
+      COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END)             as completed,
+      COUNT(CASE WHEN status = 'PENDING_VERIFICATION' THEN 1 END)  as pendingVerification,
+      COUNT(CASE WHEN status = 'FAILED' THEN 1 END)                as failed,
+      COUNT(CASE WHEN status != 'PENDING' THEN 1 END)              as total
+    FROM TaskHistory
+    WHERE date >= date('now', '-7 days')
+  `);
+
+  const completionRate7d =
+    stats && stats.total > 0
+      ? Math.round((stats.completed / stats.total) * 100)
+      : 0;
+
+  return {
+    streak,
+    isStreakSafe: hasCompletedToday,
+    completionRate7d,
+    completedTotal: stats?.completed ?? 0,
+    verifiedCount: stats?.pendingVerification ?? 0,
+    skippedCount: stats?.failed ?? 0,
+    totalTasks: stats?.total ?? 0,
+  };
 }

@@ -37,3 +37,22 @@ export interface TodayTask extends Task {
   historyId: number;
   currentStatus: TaskStatus;
 }
+
+export interface HistoryItem {
+  historyId: number; // pochodzi z TaskHistory.id (alias 'h.id')
+  title: Task["title"]; // bierze typ 'string' bezpośrednio z interfejsu Task
+  type: Task["type"]; // 'MANUAL' | 'AI_VERIFIED'
+  date: TaskHistory["date"]; // 'string' (YYYY-MM-DD)
+  status: TaskHistory["status"]; // używa naszego zdefiniowanego typu TaskStatus!
+  completedAt: TaskHistory["completedAt"]; // 'string' | null
+}
+
+export interface HistoryStats {
+  streak: number;
+  completionRate7d: number;
+  completedTotal: number;
+  verifiedCount: number;
+  skippedCount: number;
+  totalTasks: number;
+  isStreakSafe: boolean;
+}

@@ -10,7 +10,13 @@ import { TodayTask } from "@/src/database/types";
 import { useTheme } from "@/themes";
 import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { CheckIcon, Shield, XCircleIcon } from "lucide-react-native";
+import {
+  Camera,
+  CheckIcon,
+  Shield,
+  ShieldCheck,
+  SquareCheckBigIcon,
+} from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -102,20 +108,19 @@ export default function Index() {
               return (
                 <View
                   key={task.historyId}
-                  className={`flex flex-row ${index !== 0 ? "border-t" : ""} border-border w-full p-2 px-2 items-center justify-between mt-1 ${
+                  className={`flex-row ${index !== 0 ? "border-t border-border" : ""} w-full px-2 py-2 items-center justify-between ${
                     isCompleted ? "opacity-60" : ""
                   }`}
                 >
-                  <View className="felx flex-row items-center max-w-[68%] mr-1">
-                    <View
-                      className={`flex border rounded-sm p-1 border-border bg-primary`}
-                    >
-                      <Shield size={20} className="flex" color={"#000000"} />
+                  <View className="flex-1 flex-row items-center mr-2 min-w-0">
+                    <View className="border rounded-sm p-1 border-border bg-primary shrink-0">
+                      <Shield size={20} color={"#000000"} />
                     </View>
 
-                    <View className="flex-col justify-start ml-2">
+                    <View className="flex-col justify-start ml-2 min-w-0 shrink">
                       <Text
-                        className={`text-md ml-1 ${
+                        numberOfLines={2}
+                        className={`text-md shrink ${
                           isCompleted
                             ? "text-gray-500 line-through"
                             : "text-ink"
@@ -124,31 +129,53 @@ export default function Index() {
                         {task.title}
                       </Text>
 
-                      {/* 3. Pokazujemy dynamicznego badge'a zależnie od statusu */}
-                      {!isCompleted ? (
-                        <StatusBadge
-                          variant="primary"
-                          text="To Do"
-                          icon={<XCircleIcon size={14} color={c.primaryHex} />}
-                          className="self-start mt-1"
-                        />
-                      ) : (
-                        <StatusBadge
-                          variant="zinc"
-                          text="Done"
-                          icon={<CheckIcon size={14} color={c.success} />}
-                          className="self-start mt-1"
-                        />
-                      )}
+                      <View className="flex-row items-center mt-1">
+                        {task.type === "AI_VERIFIED" ? (
+                          <StatusBadge
+                            variant="primary"
+                            text="screenshot"
+                            icon={<Camera size={14} color={c.primaryHex} />}
+                          />
+                        ) : (
+                          <StatusBadge
+                            variant="zinc"
+                            text="manual"
+                            icon={
+                              <SquareCheckBigIcon size={14} color={"#a1a1aa"} />
+                            }
+                          />
+                        )}
+
+                        {isCompleted && (
+                          <StatusBadge
+                            variant="zinc"
+                            text="Done"
+                            icon={<CheckIcon size={14} color={c.success} />}
+                            className="ml-1"
+                          />
+                        )}
+                      </View>
                     </View>
                   </View>
 
                   {!isCompleted && (
                     <AppButton
                       variant="default"
-                      text="Mark Done"
-                      className="flex max-w-[32%] mr-1"
-                      icon={<CheckIcon size={16} color={c.text} />}
+                      text={
+                        task.type === "AI_VERIFIED"
+                          ? "Verify & unlock"
+                          : "Mark Done"
+                      }
+                      adjustsFontSizeToFit
+                      numberOfLines={1}
+                      className="shrink-0"
+                      icon={
+                        task.type === "AI_VERIFIED" ? (
+                          <ShieldCheck size={16} color={c.text} />
+                        ) : (
+                          <CheckIcon size={16} color={c.text} />
+                        )
+                      }
                       onPress={() => handleTaskPress(task)}
                     />
                   )}

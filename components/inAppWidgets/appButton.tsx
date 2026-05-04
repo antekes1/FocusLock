@@ -1,10 +1,10 @@
 import { useTheme } from "@/themes";
 import React from "react";
 import {
-    GestureResponderEvent,
-    Text,
-    TouchableOpacity,
-    View,
+  GestureResponderEvent,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 type ButtonVariant = "default" | "error" | "outline";
@@ -17,6 +17,8 @@ type AppButtonProps = {
   disabled?: boolean;
   className?: string;
   textClassName?: string;
+  numberOfLines?: number;
+  adjustsFontSizeToFit?: boolean;
 };
 
 export default function AppButton({
@@ -27,6 +29,8 @@ export default function AppButton({
   disabled = false,
   className = "",
   textClassName = "",
+  numberOfLines,
+  adjustsFontSizeToFit,
 }: AppButtonProps) {
   const { theme } = useTheme();
   const c = theme.colors;
@@ -60,7 +64,13 @@ export default function AppButton({
         <View className="items-center justify-center">{icon}</View>
       ) : null}
       {text ? (
-        <Text className={`${labelClasses} ${textClassName}`}>{text}</Text>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit={adjustsFontSizeToFit}
+          className={`${labelClasses} ${textClassName}`}
+        >
+          {text}
+        </Text>
       ) : null}
     </TouchableOpacity>
   );

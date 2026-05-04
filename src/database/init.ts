@@ -48,8 +48,6 @@ export async function initializeDatabase(db: SQLiteDatabase) {
       );
     `);
 
-    // 3. Tabela: Dowody
-    // ZMIANA: Dowód przypinamy do konkretnego wpisu w historii, a nie do definicji zadania!
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS TaskProofs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,6 +68,10 @@ export async function initializeDatabase(db: SQLiteDatabase) {
 
     if (tasksCount?.count === 0) {
       const today = new Date().toISOString().split("T")[0]; // np. '2026-04-30'
+      const date = new Date();
+      date.setDate(date.getDate() - 1);
+
+      const yesterday = date.toLocaleDateString("en-CA");
 
       // Dodajemy zadanie STAŁE
       const task1 = await db.runAsync(
@@ -90,11 +92,16 @@ export async function initializeDatabase(db: SQLiteDatabase) {
         ],
       );
 
+      const completedAt =
+        date.toLocaleDateString("en-CA") +
+        "T" +
+        date.toLocaleTimeString("pl-PL", { hour12: false });
+
       // Zapisujemy, że użytkownik dzisiaj już wykonał zadanie ze sprzątaniem
-      // await db.runAsync(
-      //   `INSERT INTO TaskHistory (taskId, date, status, completedAt) VALUES (?, ?, ?, ?)`,
-      //   [task1.lastInsertRowId, today, "COMPLETED", new Date().toISOString()],
-      // );
+      await db.runAsync(
+        `INSERT INTO TaskHistory (taskId, date, status, completedAt) VALUES (?, ?, ?, ?)`,
+        [task1.lastInsertRowId, yesterday, "COMPLETED", completedAt],
+      );
 
       // Zapisujemy, że na dzisiaj matematyka oczekuje na weryfikację
       const history2 = await db.runAsync(

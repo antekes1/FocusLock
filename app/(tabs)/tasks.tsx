@@ -77,7 +77,6 @@ const Tasks = () => {
     loadTasks();
   }, []);
 
-  // --- OBSŁUGA ZDJĘĆ Z GALERII ---
   const pickImage = async () => {
     const permissionResult =
       await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -218,18 +217,8 @@ const Tasks = () => {
                 isCompleted ? "border-primary opacity-60" : "border-border"
               }`}
             >
-              {/* Checkbox */}
-              <TouchableOpacity
-                onPress={() => toggleComplete(task.id)}
-                className={`w-6 h-6 rounded-xl border mr-3 items-center justify-center ${
-                  isCompleted ? "bg-primary border-primary" : "border-ink-muted"
-                }`}
-              >
-                {isCompleted && <Feather name="check" size={14} color="#000" />}
-              </TouchableOpacity>
-
               {/* Task Info */}
-              <View className="flex-1">
+              <View className="flex-1 pl-2">
                 <Text
                   className={`text-base ${
                     isCompleted
@@ -241,7 +230,9 @@ const Tasks = () => {
                 </Text>
                 <View className="flex-row items-center mt-1">
                   <View className="w-2 h-2 rounded-full bg-neutral-700 mr-1.5" />
-                  <Text className={`text-xs text-ink-muted`}>{task.type}</Text>
+                  <Text className={`text-xs text-ink-muted ml-1`}>
+                    {task.type}
+                  </Text>
                 </View>
               </View>
 
