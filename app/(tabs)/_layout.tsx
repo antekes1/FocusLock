@@ -1,7 +1,11 @@
 import { icons } from "@/constants/icons";
+import { syncBlockingState } from "@/src/database/taskService";
+import { appBlockerService } from "@/src/native/appBlocker";
+import { blockedAppsStorage } from "@/src/utils/storage";
 import { useTheme } from "@/themes";
 import { Tabs } from "expo-router";
-import React from "react";
+import { useSQLiteContext } from "expo-sqlite";
+import React, { useEffect } from "react";
 import { Image, Text, View } from "react-native";
 
 const TabIcon = ({ focused, icon, title }: any) => {
@@ -26,6 +30,18 @@ const TabIcon = ({ focused, icon, title }: any) => {
 const _layout = () => {
   const { theme } = useTheme();
   const c = theme.colors;
+  const db = useSQLiteContext();
+
+  useEffect(() => {
+    const savedApps = blockedAppsStorage.load();
+    const packages = savedApps
+      .filter((a) => a.isBlocked)
+      .map((a) => a.packageName);
+    appBlockerService.setBlockedApps(packages);
+
+    syncBlockingState(db);
+  }, []);
+
   return (
     <Tabs
       screenOptions={{

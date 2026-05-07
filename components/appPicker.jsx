@@ -375,53 +375,6 @@ export default function AppBlockerPicker({
   return (
     <>
       <View style={{ paddingHorizontal: 20, marginBottom: 24 }}>
-        {blockedApps.length > 0 && (
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: 8,
-              marginBottom: 12,
-            }}
-          >
-            {blockedApps.map((app) => (
-              <View
-                key={app.id}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  backgroundColor: "#262626",
-                  borderWidth: 1,
-                  borderColor: "#404040",
-                  borderRadius: 999,
-                  paddingLeft: 4,
-                  paddingRight: 8,
-                  paddingVertical: 4,
-                  gap: 6,
-                }}
-              >
-                <AppIcon
-                  packageName={app.packageName}
-                  label={app.label}
-                  color={app.color}
-                  size={22}
-                />
-                <Text
-                  style={{ color: "#fff", fontSize: 14, fontWeight: "500" }}
-                >
-                  {app.label}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => onRemoveApp(app)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Feather name="x" size={13} color="#9ca3af" />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
-
         <TouchableOpacity
           onPress={() => setOpen(true)}
           activeOpacity={0.7}

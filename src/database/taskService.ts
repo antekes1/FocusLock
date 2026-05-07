@@ -1,5 +1,6 @@
 // src/database/taskService.ts
 import { SQLiteDatabase } from "expo-sqlite";
+import { appBlockerService } from "../native/appBlocker";
 import {
   HistoryItem,
   HistoryStats,
@@ -44,6 +45,7 @@ export async function getTasksForToday(
 
 // Funkcja do oznaczania zadania jako wykonane
 export async function markTaskCompleted(db: SQLiteDatabase, historyId: number) {
+  await syncBlockingState(db);
   const now = new Date().toISOString();
   await db.runAsync(
     `
@@ -221,4 +223,38 @@ export async function getHistoryStats(
     skippedCount: stats?.failed ?? 0,
     totalTasks: stats?.total ?? 0,
   };
+}
+
+export async function syncBlockingState(db: SQLiteDatabase): Promise<void> {
+  const today = new Date().toISOString().split("T")[0];
+
+  const total = await db.getFirstAsync<{ count: number }>(
+    `
+    SELECT COUNT(*) as count 
+    FROM TaskHistory h
+    JOIN Tasks t ON h.taskId = t.id
+    WHERE h.date = ? AND t.isActive = 1
+  `,
+    [today],
+  );
+
+  if ((total?.count ?? 0) === 0) {
+    await appBlockerService.setBlockingEnabled(false);
+    return;
+  }
+
+  const pending = await db.getFirstAsync<{ count: number }>(
+    `
+    SELECT COUNT(*) as count 
+    FROM TaskHistory h
+    JOIN Tasks t ON h.taskId = t.id
+    WHERE h.date = ? 
+      AND t.isActive = 1
+      AND h.status IN ('PENDING', 'PENDING_VERIFICATION')
+  `,
+    [today],
+  );
+
+  const hasPending = (pending?.count ?? 0) > 0;
+  await appBlockerService.setBlockingEnabled(hasPending);
 }

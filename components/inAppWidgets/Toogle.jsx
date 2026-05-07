@@ -1,26 +1,23 @@
 import { useTheme } from "@/src/themes/ThemeContext";
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Pressable } from "react-native";
 
-export default function Toggle({ onPress }) {
-  const [enabled, setEnabled] = useState(false);
-  const anim = useRef(new Animated.Value(0)).current;
+export default function Toggle({ onPress, value = false }) {
+  const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
 
-  const { themeKey, setTheme, theme } = useTheme();
+  const { theme } = useTheme();
   const c = theme.colors;
 
-  const toggle = () => {
+  useEffect(() => {
     Animated.timing(anim, {
-      toValue: enabled ? 0 : 1,
+      toValue: value ? 1 : 0,
       duration: 200,
       useNativeDriver: false,
     }).start();
+  }, [value]);
 
-    setEnabled(!enabled);
-
-    if (onPress) {
-      onPress();
-    }
+  const toggle = () => {
+    if (onPress) onPress();
   };
 
   const translateX = anim.interpolate({

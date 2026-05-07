@@ -7,10 +7,10 @@ export async function initializeDatabase(db: SQLiteDatabase) {
     await db.execAsync("PRAGMA foreign_keys = ON;");
 
     // --- CZYSZCZENIE BAZY (Do usunięcia w produkcji) ---
-    await db.execAsync("DROP TABLE IF EXISTS TaskProofs;");
-    await db.execAsync("DROP TABLE IF EXISTS TaskHistory;");
-    await db.execAsync("DROP TABLE IF EXISTS BlockingLogs;");
-    await db.execAsync("DROP TABLE IF EXISTS Tasks;");
+    // await db.execAsync("DROP TABLE IF EXISTS TaskProofs;");
+    // await db.execAsync("DROP TABLE IF EXISTS TaskHistory;");
+    // await db.execAsync("DROP TABLE IF EXISTS BlockingLogs;");
+    // await db.execAsync("DROP TABLE IF EXISTS Tasks;");
     // ---------------------------------------------------
 
     // 1. Tabela GŁÓWNA: Definicje Zadań (Szablony)
@@ -74,46 +74,46 @@ export async function initializeDatabase(db: SQLiteDatabase) {
       const yesterday = date.toLocaleDateString("en-CA");
 
       // Dodajemy zadanie STAŁE
-      const task1 = await db.runAsync(
-        `INSERT INTO Tasks (title, type, recurrence, allowSkip) VALUES (?, ?, ?, ?)`,
-        ["Posprzątaj biurko", "MANUAL", "ALWAYS", 1],
-      );
+      // const task1 = await db.runAsync(
+      //   `INSERT INTO Tasks (title, type, recurrence, allowSkip) VALUES (?, ?, ?, ?)`,
+      //   ["Posprzątaj biurko", "MANUAL", "ALWAYS", 1],
+      // );
 
       // Dodajemy zadanie OKRESOWE (np. przygotowania do matury w maju)
-      const task2 = await db.runAsync(
-        `INSERT INTO Tasks (title, type, recurrence, startDate, endDate, deadline) VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          "Test maturalny z matematyki",
-          "AI_VERIFIED",
-          "DATE_RANGE",
-          "2026-04-01",
-          "2026-05-30",
-          "22:00",
-        ],
-      );
+      // const task2 = await db.runAsync(
+      //   `INSERT INTO Tasks (title, type, recurrence, startDate, endDate, deadline) VALUES (?, ?, ?, ?, ?, ?)`,
+      //   [
+      //     "Test maturalny z matematyki",
+      //     "AI_VERIFIED",
+      //     "DATE_RANGE",
+      //     "2026-04-01",
+      //     "2026-05-30",
+      //     "22:00",
+      //   ],
+      // );
 
-      const completedAt =
-        date.toLocaleDateString("en-CA") +
-        "T" +
-        date.toLocaleTimeString("pl-PL", { hour12: false });
+      // const completedAt =
+      //   date.toLocaleDateString("en-CA") +
+      //   "T" +
+      //   date.toLocaleTimeString("pl-PL", { hour12: false });
 
-      // Zapisujemy, że użytkownik dzisiaj już wykonał zadanie ze sprzątaniem
-      await db.runAsync(
-        `INSERT INTO TaskHistory (taskId, date, status, completedAt) VALUES (?, ?, ?, ?)`,
-        [task1.lastInsertRowId, yesterday, "COMPLETED", completedAt],
-      );
+      // // Zapisujemy, że użytkownik dzisiaj już wykonał zadanie ze sprzątaniem
+      // await db.runAsync(
+      //   `INSERT INTO TaskHistory (taskId, date, status, completedAt) VALUES (?, ?, ?, ?)`,
+      //   [task1.lastInsertRowId, yesterday, "COMPLETED", completedAt],
+      // );
 
       // Zapisujemy, że na dzisiaj matematyka oczekuje na weryfikację
-      const history2 = await db.runAsync(
-        `INSERT INTO TaskHistory (taskId, date, status) VALUES (?, ?, ?)`,
-        [task2.lastInsertRowId, today, "PENDING_VERIFICATION"],
-      );
+      // const history2 = await db.runAsync(
+      //   `INSERT INTO TaskHistory (taskId, date, status) VALUES (?, ?, ?)`,
+      //   [task2.lastInsertRowId, today, "PENDING_VERIFICATION"],
+      // );
 
       // Dodajemy zdjęcie do dzisiejszej historii matematyki
-      await db.runAsync(
-        `INSERT INTO TaskProofs (taskHistoryId, proofType, imageUri) VALUES (?, ?, ?)`,
-        [history2.lastInsertRowId, "CAMERA", "file:///fake/path.jpg"],
-      );
+      // await db.runAsync(
+      //   `INSERT INTO TaskProofs (taskHistoryId, proofType, imageUri) VALUES (?, ?, ?)`,
+      //   [history2.lastInsertRowId, "CAMERA", "file:///fake/path.jpg"],
+      // );
     }
   } catch (error) {
     console.error("Błąd inicjalizacji bazy:", error);

@@ -4,31 +4,34 @@ import {
   useRouter,
   useSegments,
 } from "expo-router";
-import { View } from "react-native";
-import { useMMKVBoolean } from "react-native-mmkv";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { storage } from "../src/utils/storage";
-import "./globals.css";
-
-import { useEffect } from "react";
-import { ThemeProvider, useTheme } from "../src/themes/index";
-
 import { SQLiteProvider } from "expo-sqlite";
+import { useEffect, useMemo } from "react";
+import { View } from "react-native";
+import { createMMKV, useMMKVBoolean } from "react-native-mmkv";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { initializeDatabase } from "../src/database/init";
+import { ThemeProvider, useTheme } from "../src/themes/index";
+import "./globals.css";
 
 function AppLayout() {
   const { cssVars, theme } = useTheme();
   const router = useRouter();
   const segments = useSegments();
   const rootNavigationState = useRootNavigationState();
-  const [hasSeenOnboarding] = useMMKVBoolean("hasSeenOnboarding", storage);
+
+  // ← useMemo i useMMKVBoolean na poziomie komponentu, nie w useEffect
+  const mmkv = useMemo(() => createMMKV(), []);
+  const [hasSeenOnboarding] = useMMKVBoolean("hasSeenOnboarding", mmkv);
 
   useEffect(() => {
     if (!rootNavigationState?.key) return;
 
-    const inOnboardingGroup = segments.join("/").includes("onboarding");
-
+    const inOnboardingGroup = segments[0] === "elements";
+    const inBlockedScreen = segments[0] === "blocked"; // ← dodaj to
     const isFinished = hasSeenOnboarding === true;
+
+    // Nie ruszaj nawigacji gdy jesteśmy na ekranie blokady
+    if (inBlockedScreen) return; // ← dodaj to
 
     const navigate = () => {
       if (!isFinished && !inOnboardingGroup) {
@@ -40,7 +43,7 @@ function AppLayout() {
 
     const timeoutId = setTimeout(navigate, 1);
     return () => clearTimeout(timeoutId);
-  }, [segments, rootNavigationState?.key, hasSeenOnboarding]); // Dodane hasSeenOnboarding do zależności
+  }, [segments, rootNavigationState?.key, hasSeenOnboarding]);
 
   return (
     <View style={[{ flex: 1, backgroundColor: theme.colors.bg }, cssVars]}>

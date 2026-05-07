@@ -2,11 +2,11 @@ import AppButton from "@/components/inAppWidgets/appButton";
 import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
 import StatusBadge from "@/components/inAppWidgets/StatusBadge";
-import { appBlockerService } from "@/src/native/appBlocker";
 
 import {
   getTasksForToday,
   markTaskCompleted,
+  syncBlockingState,
 } from "@/src/database/taskService";
 import { TodayTask } from "@/src/database/types";
 import { useTheme } from "@/themes";
@@ -20,7 +20,7 @@ import {
   SquareCheckBigIcon,
 } from "lucide-react-native";
 import { useCallback, useState } from "react";
-import { Button, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Index() {
@@ -35,10 +35,11 @@ export default function Index() {
   const [loading, setLoading] = useState(true);
 
   const loadTasks = async () => {
+    setLoading(true);
     try {
-      // Wywołujemy czystą funkcję serwisową!
       const result = await getTasksForToday(db);
       setTasks(result);
+      await syncBlockingState(db); // ← dodaj
     } catch (error) {
       console.error("Błąd ładowania zadań z serwisu:", error);
     } finally {
@@ -57,6 +58,7 @@ export default function Index() {
     if (task.type === "MANUAL") {
       try {
         await markTaskCompleted(db, task.historyId);
+        await syncBlockingState(db);
         loadTasks();
       } catch (error) {
         console.error("Błąd przy aktualizacji statusu:", error);
@@ -188,7 +190,7 @@ export default function Index() {
             <Text className="flex text-ink p-1 px-2">Loading...</Text>
           )}
         </View>
-        <Button
+        {/* <Button
           title="Otwórz Accessibility"
           onPress={() => appBlockerService.openAccessibilitySettings()}
         />
@@ -203,7 +205,7 @@ export default function Index() {
         <Button
           title="TEST: Wyłącz blokowanie"
           onPress={() => appBlockerService.setBlockingEnabled(false)}
-        />
+        /> */}
       </View>
     </SafeAreaView>
   );

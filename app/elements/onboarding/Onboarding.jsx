@@ -82,7 +82,7 @@ const Onboarding = () => {
 
       <View className="px-6 pb-8 pt-4 bg-neutral-950">
         <TouchableOpacity
-          onPress={() => router.push("./OnboardingTheme")}
+          onPress={() => router.push("./OnboardingPermission")}
           className="w-full bg-primary rounded-2xl py-4 flex-row justify-center items-center"
           activeOpacity={0.8}
         >
