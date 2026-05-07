@@ -82,7 +82,6 @@ const withManifest = (config) => {
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault"
     android:canRetrieveWindowContent="false"
-    android:description="@string/accessibility_description"
     android:notificationTimeout="100" />`;
 
       fs.writeFileSync(

@@ -2,6 +2,8 @@ import AppButton from "@/components/inAppWidgets/appButton";
 import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
 import StatusBadge from "@/components/inAppWidgets/StatusBadge";
+import { appBlockerService } from "@/src/native/appBlocker";
+
 import {
   getTasksForToday,
   markTaskCompleted,
@@ -18,7 +20,7 @@ import {
   SquareCheckBigIcon,
 } from "lucide-react-native";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { Button, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Index() {
@@ -60,7 +62,6 @@ export default function Index() {
         console.error("Błąd przy aktualizacji statusu:", error);
       }
     } else {
-      // AI_VERIFIED
       alert(`To zadanie wymaga zdjęcia! Promt AI: ${task.aiPrompt}`);
     }
   };
@@ -187,11 +188,22 @@ export default function Index() {
             <Text className="flex text-ink p-1 px-2">Loading...</Text>
           )}
         </View>
-        {/* <Link href="./elements/onboarding/Onboarding" asChild>
-          <Pressable>
-            <Text className="flex text-ink">Go to Onboarding</Text>
-          </Pressable>
-        </Link> */}
+        <Button
+          title="Otwórz Accessibility"
+          onPress={() => appBlockerService.openAccessibilitySettings()}
+        />
+        <Button
+          title="TEST: Zablokuj przeglądarkę"
+          onPress={async () => {
+            await appBlockerService.setBlockedApps(["com.android.chrome"]);
+            await appBlockerService.setBlockingEnabled(true);
+            console.log("Blokowanie włączone");
+          }}
+        />
+        <Button
+          title="TEST: Wyłącz blokowanie"
+          onPress={() => appBlockerService.setBlockingEnabled(false)}
+        />
       </View>
     </SafeAreaView>
   );
