@@ -10,6 +10,7 @@ import {
 } from "@/src/database/taskService";
 import { TodayTask } from "@/src/database/types";
 import { useTheme } from "@/themes";
+import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import {
@@ -20,7 +21,7 @@ import {
   SquareCheckBigIcon,
 } from "lucide-react-native";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Index() {
@@ -33,6 +34,9 @@ export default function Index() {
 
   const [tasks, setTasks] = useState<TodayTask[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedTask, setSelectedTask] = useState<TodayTask | null>(null);
+
+  const [isModalVisible, setIsModalVisible] = useState(false);
 
   const loadTasks = async () => {
     setLoading(true);
@@ -179,7 +183,10 @@ export default function Index() {
                           <CheckIcon size={16} color={c.text} />
                         )
                       }
-                      onPress={() => handleTaskPress(task)}
+                      onPress={() => {
+                        setSelectedTask(task);
+                        setIsModalVisible(true);
+                      }}
                     />
                   )}
                 </View>
@@ -207,6 +214,64 @@ export default function Index() {
           onPress={() => appBlockerService.setBlockingEnabled(false)}
         /> */}
       </View>
+      <Modal
+        visible={isModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setIsModalVisible(false)}
+      >
+        <TouchableOpacity
+          className="flex-1 justify-end bg-black/70"
+          activeOpacity={1}
+          onPress={() => setIsModalVisible(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            className="bg-neutral-900 rounded-t-3xl p-6 border-t border-neutral-800 max-h-[90%]"
+          >
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View className="flex-row justify-between items-center mb-6">
+                <Text className="text-xl font-bold text-ink">
+                  Complite task
+                </Text>
+                <TouchableOpacity onPress={() => setIsModalVisible(false)}>
+                  <Feather name="x" size={24} color="#9ca3af" />
+                </TouchableOpacity>
+              </View>
+
+              <Text className="text-ink-muted mb-2 ml-1 text-sm">
+                Task Name
+              </Text>
+              <View className="flex w-full flex-row">
+                <TouchableOpacity
+                  className="flex w-[45%] mx-auto bg-primary rounded-xl py-4 items-center mt-4"
+                  onPress={async () => {
+                    if (selectedTask) {
+                      await handleTaskPress(selectedTask);
+                      setIsModalVisible(false);
+                    }
+                  }}
+                >
+                  <Text className="text-black font-bold text-lg">
+                    Mark Done
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  className="flex w-[45%] mx-auto bg-surface-2 text-primary border border-primary rounded-xl py-4 items-center mt-4"
+                  onPress={async () => {
+                    if (selectedTask) {
+                      await handleTaskPress(selectedTask);
+                      setIsModalVisible(false);
+                    }
+                  }}
+                >
+                  <Text className="text-primary font-bold text-lg">Skip</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }

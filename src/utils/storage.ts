@@ -8,7 +8,6 @@ export type BlockedApp = {
   isBlocked: boolean;
 };
 
-// Tworzone leniwie — dopiero przy pierwszym imporcie wewnątrz komponentu
 export const getStorage = () => createMMKV();
 
 export const blockedAppsStorage = {
@@ -29,4 +28,11 @@ export const blockedAppsStorage = {
   clear() {
     createMMKV().delete("blocked_apps");
   },
+};
+
+export const storage = {
+  set: (key: string, value: any) => getStorage().set(key, value),
+  getString: (key: string) => getStorage().getString(key),
+  getBoolean: (key: string) => getStorage().getBoolean(key),
+  delete: (key: string) => getStorage().delete(key),
 };

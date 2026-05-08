@@ -1,5 +1,5 @@
 import { useTheme } from "@/src/themes/ThemeContext";
-import { storage } from "@/src/utils/storage";
+import { getStorage } from "@/src/utils/storage";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import {
@@ -45,7 +45,7 @@ const OnboardingTheme = () => {
   // const [themeKey, setTheme] = useState("d"); // Domyślnie wybrany motyw Lime
 
   const handleFinishOnboarding = () => {
-    storage.set("hasSeenOnboarding", true);
+    getStorage().set("hasSeenOnboarding", true);
   };
 
   return (

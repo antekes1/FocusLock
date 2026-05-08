@@ -3,11 +3,15 @@ import {
   addTask,
   deactivateTask,
   getTasksForToday,
+  syncBlockingState,
 } from "@/src/database/taskService";
 import { RecurrenceType, TaskType, TodayTask } from "@/src/database/types";
 import { Feather } from "@expo/vector-icons";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import * as ImagePicker from "expo-image-picker";
+import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   Alert,
   Image,
@@ -20,52 +24,36 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// NOWE IMPORTY:
-import DateTimePicker from "@react-native-community/datetimepicker";
-import * as ImagePicker from "expo-image-picker";
-
 const Tasks = () => {
   const db = useSQLiteContext();
   const [tasks, setTasks] = useState<TodayTask[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // --- STANY MODALA ---
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDesc, setTaskDesc] = useState("");
-
-  // Stany weryfikacji AI
   const [taskType, setTaskType] = useState<TaskType>("MANUAL");
   const [aiPrompt, setAiPrompt] = useState("");
   const [referenceImageUri, setReferenceImageUri] = useState<string | null>(
     null,
   );
-
-  // Stany Harmonogramu (Recurrence)
   const [recurrence, setRecurrence] = useState<RecurrenceType>("ALWAYS");
-
-  // Daty - domyślnie dzisiaj
   const [startDate, setStartDate] = useState(new Date());
   const [endDate, setEndDate] = useState(new Date());
-
+  const [showPicker, setShowPicker] = useState<"START" | "END" | null>(null);
   const [alertConfig, setAlertConfig] = useState<{
     visible: boolean;
     title: string;
     message: string;
     buttons: AlertButton[];
-  }>({
-    visible: false,
-    title: "",
-    message: "",
-    buttons: [],
-  });
-  // Sterowanie widocznością systemowych pickerów daty
-  const [showPicker, setShowPicker] = useState<"START" | "END" | null>(null);
+  }>({ visible: false, title: "", message: "", buttons: [] });
 
   const loadTasks = async () => {
+    setLoading(true);
     try {
       const result = await getTasksForToday(db);
       setTasks(result);
+      await syncBlockingState(db);
     } catch (error) {
       console.error("Błąd ładowania zadań z serwisu:", error);
     } finally {
@@ -73,9 +61,11 @@ const Tasks = () => {
     }
   };
 
-  useEffect(() => {
-    loadTasks();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadTasks();
+    }, []),
+  );
 
   const pickImage = async () => {
     const permissionResult =
@@ -87,25 +77,21 @@ const Tasks = () => {
       );
       return;
     }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.8,
     });
-
     if (!result.canceled) {
       setReferenceImageUri(result.assets[0].uri);
     }
   };
 
-  // --- ZAPIS ZADANIA ---
   const handleSaveTask = async () => {
     if (!taskTitle.trim()) {
       Alert.alert("Error", "Task title cannot be empty!");
       return;
     }
-
     if (taskType === "AI_VERIFIED" && !aiPrompt.trim()) {
       Alert.alert(
         "Error",
@@ -113,7 +99,6 @@ const Tasks = () => {
       );
       return;
     }
-
     if (recurrence === "DATE_RANGE" && startDate > endDate) {
       Alert.alert("Error", "End date cannot be earlier than start date.");
       return;
@@ -124,9 +109,7 @@ const Tasks = () => {
         title: taskTitle,
         description: taskDesc,
         type: taskType,
-        recurrence: recurrence,
-
-        // Formatujemy daty do YYYY-MM-DD dla bazy SQLite
+        recurrence,
         startDate:
           recurrence === "DATE_RANGE"
             ? startDate.toISOString().split("T")[0]
@@ -135,7 +118,6 @@ const Tasks = () => {
           recurrence === "DATE_RANGE"
             ? endDate.toISOString().split("T")[0]
             : undefined,
-
         aiPrompt: taskType === "AI_VERIFIED" ? aiPrompt : undefined,
         referenceImageUri:
           taskType === "AI_VERIFIED" && referenceImageUri
@@ -143,8 +125,7 @@ const Tasks = () => {
             : undefined,
         allowSkip: false,
       });
-
-      // Czyszczenie formularza i zamknięcie modala
+      await syncBlockingState(db);
       setIsModalVisible(false);
       resetForm();
       loadTasks();
@@ -167,6 +148,7 @@ const Tasks = () => {
           style: "destructive",
           onPress: async () => {
             await deactivateTask(db, taskId);
+            await syncBlockingState(db);
             await loadTasks();
           },
         },
@@ -185,8 +167,6 @@ const Tasks = () => {
     setEndDate(new Date());
   };
 
-  const toggleComplete = (id: any) => {};
-
   return (
     <SafeAreaView className="flex-1 bg-bg">
       <View className="px-5 pt-6 pb-4">
@@ -194,7 +174,6 @@ const Tasks = () => {
         <Text className="text-ink-muted text-sm">Your tasks to complete</Text>
       </View>
 
-      {/* Przycisk otwierający Modal na liście */}
       <View className="px-5 mb-6 pt-4">
         <TouchableOpacity
           onPress={() => setIsModalVisible(true)}
@@ -208,48 +187,54 @@ const Tasks = () => {
       </View>
 
       <ScrollView className="flex-1 px-5" showsVerticalScrollIndicator={false}>
-        {tasks.map((task) => {
-          const isCompleted = task.currentStatus === "COMPLETED";
-          return (
-            <View
-              key={task.historyId} // Używaj historyId jako klucza!
-              className={`flex-row items-center p-4 rounded-xl mb-3 border ${
-                isCompleted ? "border-primary opacity-60" : "border-border"
-              }`}
-            >
-              {/* Task Info */}
-              <View className="flex-1 pl-2">
-                <Text
-                  className={`text-base ${
-                    isCompleted
-                      ? "text-gray-500 line-through"
-                      : "text-ink font-medium"
-                  }`}
-                >
-                  {task.title}
-                </Text>
-                <View className="flex-row items-center mt-1">
-                  <View className="w-2 h-2 rounded-full bg-neutral-700 mr-1.5" />
-                  <Text className={`text-xs text-ink-muted ml-1`}>
-                    {task.type}
+        {loading ? (
+          <Text className="text-ink-muted text-center mt-4">Loading...</Text>
+        ) : tasks.length === 0 ? (
+          <Text className="text-ink-muted text-center mt-4">
+            No tasks for today
+          </Text>
+        ) : (
+          tasks.map((task) => {
+            const isCompleted = task.currentStatus === "COMPLETED";
+            return (
+              <View
+                key={task.historyId}
+                className={`flex-row items-center p-4 rounded-xl mb-3 border ${
+                  isCompleted ? "border-primary opacity-60" : "border-border"
+                }`}
+              >
+                <View className="flex-1 pl-2">
+                  <Text
+                    className={`text-base ${
+                      isCompleted
+                        ? "text-gray-500 line-through"
+                        : "text-ink font-medium"
+                    }`}
+                  >
+                    {task.title}
                   </Text>
+                  <View className="flex-row items-center mt-1">
+                    <View className="w-2 h-2 rounded-full bg-neutral-700 mr-1.5" />
+                    <Text className="text-xs text-ink-muted ml-1">
+                      {task.type}
+                    </Text>
+                  </View>
+                </View>
+
+                <View className="flex-row items-center gap-2">
+                  <TouchableOpacity
+                    onPress={() => deleteTask(task.id)}
+                    className="p-2 bg-red-500/10 rounded-lg"
+                  >
+                    <Feather name="trash-2" size={16} color="#ef4444" />
+                  </TouchableOpacity>
                 </View>
               </View>
-
-              <View className="flex-row items-center gap-2">
-                <TouchableOpacity
-                  onPress={() => deleteTask(task.id)}
-                  className="p-2 bg-red-500/10 rounded-lg"
-                >
-                  <Feather name="trash-2" size={16} color="#ef4444" />
-                </TouchableOpacity>
-              </View>
-            </View>
-          );
-        })}
+            );
+          })
+        )}
       </ScrollView>
 
-      {/* --- MODAL DODAWANIA ZADANIA --- */}
       <Modal
         visible={isModalVisible}
         transparent={true}
@@ -259,7 +244,7 @@ const Tasks = () => {
         <TouchableOpacity
           className="flex-1 justify-end bg-black/70"
           activeOpacity={1}
-          onPress={() => setIsModalVisible(false)} // Zamknięcie po kliknięciu w tło
+          onPress={() => setIsModalVisible(false)}
         >
           <TouchableOpacity
             activeOpacity={1}
@@ -275,7 +260,6 @@ const Tasks = () => {
                 </TouchableOpacity>
               </View>
 
-              {/* Tytuł i Opis */}
               <Text className="text-ink-muted mb-2 ml-1 text-sm">
                 Task Name
               </Text>
@@ -298,7 +282,6 @@ const Tasks = () => {
                 onChangeText={setTaskDesc}
               />
 
-              {/* --- SEKCJA: HARMONOGRAM (RECURRENCE) --- */}
               <Text className="text-ink-muted mb-2 ml-1 text-sm">Schedule</Text>
               <View className="flex-row gap-3 mb-4">
                 <TouchableOpacity
@@ -315,7 +298,6 @@ const Tasks = () => {
                     Everyday
                   </Text>
                 </TouchableOpacity>
-
                 <TouchableOpacity
                   onPress={() => setRecurrence("DATE_RANGE")}
                   className={`flex-1 py-3 rounded-xl border items-center ${
@@ -332,7 +314,6 @@ const Tasks = () => {
                 </TouchableOpacity>
               </View>
 
-              {/* Wybór dat (Pojawia się tylko gdy wybrano DATE_RANGE) */}
               {recurrence === "DATE_RANGE" && (
                 <View className="flex-row gap-3 mb-6">
                   <View className="flex-1">
@@ -364,7 +345,6 @@ const Tasks = () => {
                 </View>
               )}
 
-              {/* --- SEKCJA: WERYFIKACJA (AI vs MANUAL) --- */}
               <Text className="text-ink-muted mb-2 ml-1 text-sm mt-2">
                 Verification Type
               </Text>
@@ -383,7 +363,6 @@ const Tasks = () => {
                     Manual
                   </Text>
                 </TouchableOpacity>
-
                 <TouchableOpacity
                   onPress={() => setTaskType("AI_VERIFIED")}
                   className={`flex-1 py-3 rounded-xl border items-center ${
@@ -400,7 +379,6 @@ const Tasks = () => {
                 </TouchableOpacity>
               </View>
 
-              {/* Pola dla AI (Pojawiają się tylko, gdy wybrano AI_VERIFIED) */}
               {taskType === "AI_VERIFIED" && (
                 <View className="mb-6 bg-neutral-800/30 p-4 rounded-xl border border-neutral-800">
                   <Text className="text-ink-muted mb-2 text-sm">
@@ -416,7 +394,6 @@ const Tasks = () => {
                     value={aiPrompt}
                     onChangeText={setAiPrompt}
                   />
-
                   <Text className="text-ink-muted mb-2 text-sm">
                     Reference Image (Optional)
                   </Text>
@@ -453,7 +430,6 @@ const Tasks = () => {
                 </View>
               )}
 
-              {/* Przycisk Zapisz na samym dole scrollview */}
               <TouchableOpacity
                 onPress={handleSaveTask}
                 className="bg-primary rounded-xl py-4 items-center mt-4 mb-8"
@@ -477,14 +453,13 @@ const Tasks = () => {
         }
       />
 
-      {/* Native Date Picker Component */}
       {showPicker && (
         <DateTimePicker
           value={showPicker === "START" ? startDate : endDate}
           mode="date"
           display="default"
           onChange={(event, selectedDate) => {
-            setShowPicker(null); // Zamknij picker niezależnie od tego czy user kliknął OK czy Anuluj
+            setShowPicker(null);
             if (selectedDate) {
               if (showPicker === "START") setStartDate(selectedDate);
               if (showPicker === "END") setEndDate(selectedDate);
