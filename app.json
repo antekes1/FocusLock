@@ -45,7 +45,8 @@
       "expo-sqlite",
       "@react-native-community/datetimepicker",
       "./plugins/appBlocker",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -37,9 +37,12 @@ const Blocked = () => {
 
   useFocusEffect(
     useCallback(() => {
-      // Odśwież przy każdym wejściu na ekran
       const value = storage.getBoolean("strict_mode") ?? false;
       setIsStrictMode(value);
+
+      const freshApps = blockedAppsStorage.load();
+      setApps(freshApps);
+      setPickerSelection(freshApps.filter((a) => a.isBlocked));
     }, []),
   );
 
