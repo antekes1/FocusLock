@@ -1,8 +1,10 @@
 import AppBlockerPicker from "@/components/appPicker";
+import CustomAlert, { AlertButton } from "@/components/CustomAlert";
 import Toggle from "@/components/inAppWidgets/Toogle";
 import { appBlockerService } from "@/src/native/appBlocker";
 import { Feather } from "@expo/vector-icons";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -13,7 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { BlockedApp, blockedAppsStorage } from "@/src/utils/storage";
+import { BlockedApp, blockedAppsStorage, storage } from "@/src/utils/storage";
 
 const Blocked = () => {
   const [pickerSelection, setPickerSelection] = useState<any[]>(() =>
@@ -21,6 +23,24 @@ const Blocked = () => {
   );
   const [apps, setApps] = useState<BlockedApp[]>(() =>
     blockedAppsStorage.load(),
+  );
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    buttons: AlertButton[];
+  }>({ visible: false, title: "", message: "", buttons: [] });
+
+  const [isStrictMode, setIsStrictMode] = useState<boolean>(
+    () => storage.getBoolean("strict_mode") ?? false,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      // Odśwież przy każdym wejściu na ekran
+      const value = storage.getBoolean("strict_mode") ?? false;
+      setIsStrictMode(value);
+    }, []),
   );
 
   useEffect(() => {
@@ -34,16 +54,34 @@ const Blocked = () => {
   }, [apps]);
 
   const toggleBlock = (id: string) => {
-    setApps((prev) =>
-      prev.map((app) =>
-        app.id === id ? { ...app, isBlocked: !app.isBlocked } : app,
-      ),
-    );
+    if (isStrictMode) {
+      setAlertConfig({
+        visible: true,
+        title: "Delete App",
+        message: "Strict mode is enabled. You can't delete app.",
+        buttons: [{ text: "OK", style: "cancel" }],
+      });
+    } else {
+      setApps((prev) =>
+        prev.map((app) =>
+          app.id === id ? { ...app, isBlocked: !app.isBlocked } : app,
+        ),
+      );
+    }
   };
 
   const deleteApp = (id: string) => {
-    setApps((prev) => prev.filter((app) => app.id !== id));
-    setPickerSelection((prev) => prev.filter((a) => a.id !== id));
+    if (isStrictMode) {
+      setAlertConfig({
+        visible: true,
+        title: "Delete App",
+        message: "Strict mode is enabled. You can't delete app.",
+        buttons: [{ text: "OK", style: "cancel" }],
+      });
+    } else {
+      setApps((prev) => prev.filter((app) => app.id !== id));
+      setPickerSelection((prev) => prev.filter((a) => a.id !== id));
+    }
   };
 
   const handleAddApp = (app: any) => {
@@ -156,6 +194,12 @@ const Blocked = () => {
           )}
           <View className="h-10" />
         </ScrollView>
+        <CustomAlert
+          {...alertConfig}
+          onDismiss={() =>
+            setAlertConfig((prev) => ({ ...prev, visible: false }))
+          }
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

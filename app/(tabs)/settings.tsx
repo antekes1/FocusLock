@@ -1,8 +1,20 @@
 import Toggle from "@/components/inAppWidgets/Toogle";
 import { ThemeKey, useTheme } from "@/src/themes/ThemeContext";
-import { Check } from "lucide-react-native";
-import React, { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { clearPin, savePin, verifyPin } from "@/src/utils/pinService";
+import { storage } from "@/src/utils/storage";
+import { Check, X } from "lucide-react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Keyboard,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const themes = [
@@ -34,15 +46,112 @@ const themes = [
 
 const settings = () => {
   const { themeKey, setTheme, theme } = useTheme();
-  const c = theme.colors;
 
-  const [enabled, setEnabled] = useState(true);
+  const [strickModeEnabled, setStrickModeEnabled] = useState<boolean>(
+    () => storage.getBoolean("strict_mode") ?? false,
+  );
+
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [hidden, setHidden] = useState(true);
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [verifyError2, setVerifyError2] = useState("");
+
+  const [isVerifyModalVisible, setIsVerifyModalVisible] = useState(false);
+  const [verifyPassword, setVerifyPassword] = useState("");
+  const [verifyError, setVerifyError] = useState("");
+
+  // Animacja przesunięcia sheetu
+  const translateY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      Animated.timing(translateY, {
+        toValue: -e.endCoordinates.height,
+        duration: 250,
+        useNativeDriver: true,
+      }).start();
+    });
+
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 250,
+        useNativeDriver: true,
+      }).start();
+    });
+
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const closeModal = () => {
+    Keyboard.dismiss();
+    setIsModalVisible(false);
+    setPassword("");
+    setConfirmPassword("");
+  };
+
+  const toggleStrickMode = async (value: boolean) => {
+    if (value) {
+      if (password.length < 4) {
+        setVerifyError2("PIN must be at least 4 characters");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setVerifyError2("PINs do not match");
+        return;
+      }
+
+      await savePin(password);
+      setVerifyError2("");
+      setStrickModeEnabled(true);
+      storage.set("strict_mode", true);
+      closeModal();
+    } else {
+      await clearPin();
+      setStrickModeEnabled(false);
+      storage.set("strict_mode", false);
+    }
+  };
+
+  const handleDisableStrictMode = async () => {
+    const valid = await verifyPin(verifyPassword);
+    if (!valid) {
+      setVerifyError("Incorrect PIN");
+      return;
+    }
+    await clearPin();
+    setStrickModeEnabled(false);
+    storage.set("strict_mode", false);
+    setVerifyPassword("");
+    setVerifyError("");
+    setIsVerifyModalVisible(false);
+  };
+
+  const closeVerifyModal = () => {
+    Keyboard.dismiss();
+    setVerifyPassword("");
+    setVerifyError("");
+    setIsVerifyModalVisible(false);
+  };
+
+  const toogleStirckModeButton = () => {
+    if (!strickModeEnabled) {
+      setIsModalVisible(true);
+    } else {
+      setIsVerifyModalVisible(true);
+    }
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-bg px-4 pt-4 text-ink">
       <View className="flex bg-bg text-white">
         <Text className="flex text-ink text-3xl font-bold">Settings</Text>
         <Text className="flex text-ink-muted">Appearance & security</Text>
+
         <Text className="flex text-xs ml-1 tracking-widest text-ink-faint uppercase mt-2">
           apperance
         </Text>
@@ -68,6 +177,7 @@ const settings = () => {
             </Pressable>
           ))}
         </ScrollView>
+
         <Text className="flex text-xs ml-1 tracking-widest text-ink-faint uppercase mt-4">
           security
         </Text>
@@ -77,7 +187,10 @@ const settings = () => {
               <Text className="text-ink">Strict Mode</Text>
               <Text className="text-ink-muted">PIN required to skip tasks</Text>
             </View>
-            <Toggle />
+            <Toggle
+              value={strickModeEnabled}
+              onPress={() => toogleStirckModeButton()}
+            />
           </View>
           <View className="h-[1px] bg-ink-muted w-full my-1" />
           <View className="flex flex-row justify-between items-center my-2">
@@ -88,6 +201,149 @@ const settings = () => {
             <Toggle />
           </View>
         </ScrollView>
+
+        <Modal
+          visible={isModalVisible}
+          transparent={true}
+          animationType="slide"
+          onRequestClose={closeModal}
+        >
+          {/* Tło */}
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={closeModal}
+          />
+
+          {/* Sheet z animacją */}
+          <Animated.View
+            style={{ transform: [{ translateY }] }}
+            className="bg-neutral-900 rounded-t-3xl p-6 border-t border-neutral-800"
+          >
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {/* Nagłówek */}
+              <View className="flex-row justify-between items-center mb-6">
+                <Text className="text-xl font-bold text-ink">
+                  Set PIN for Strict Mode
+                </Text>
+                <TouchableOpacity onPress={closeModal}>
+                  <X size={24} color="#9ca3af" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Pola */}
+              <View className="flex w-full flex-col">
+                <Text className="text-ink-muted ml-2">Enter new PIN</Text>
+                <View className="flex-row items-center ml-1 mt-1 border border-zinc-700 bg-zinc-800/50 rounded-md">
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={hidden}
+                    placeholder="password"
+                    placeholderTextColor="#aaa"
+                    className="flex-1 p-2 px-4 text-white"
+                  />
+                  <TouchableOpacity
+                    onPress={() => setHidden((prev) => !prev)}
+                    className="px-3"
+                  >
+                    <Text className="text-zinc-300">
+                      {hidden ? "Show" : "Hide"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <Text className="text-ink-muted ml-2 mt-3">
+                  Confirm new PIN
+                </Text>
+                <TextInput
+                  secureTextEntry={true}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  className="ml-1 mt-1 flex-1 px-4 rounded-md border border-zinc-700 bg-zinc-800/50 p-2 text-white"
+                />
+                {verifyError2 !== "" && (
+                  <Text className="text-red-400 ml-2 mt-2">{verifyError2}</Text>
+                )}
+                <TouchableOpacity
+                  onPress={() => toggleStrickMode(true)}
+                  className="mt-4 px-4 mb-6 rounded-lg bg-primary py-2 items-center"
+                >
+                  <Text className="text-white font-medium">Set PIN</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </Animated.View>
+        </Modal>
+
+        <Modal
+          visible={isVerifyModalVisible}
+          transparent={true}
+          animationType="slide"
+          onRequestClose={closeVerifyModal}
+        >
+          <TouchableOpacity
+            style={{ flex: 1 }}
+            activeOpacity={1}
+            onPress={closeVerifyModal}
+          />
+
+          <Animated.View
+            style={{ transform: [{ translateY }] }}
+            className="bg-neutral-900 rounded-t-3xl p-6 border-t border-neutral-800"
+          >
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View className="flex-row justify-between items-center mb-6">
+                <Text className="text-xl font-bold text-ink">
+                  Disable Strict Mode
+                </Text>
+                <TouchableOpacity onPress={closeVerifyModal}>
+                  <X size={24} color="#9ca3af" />
+                </TouchableOpacity>
+              </View>
+
+              <Text className="text-ink-muted mb-4">
+                Enter your PIN to disable Strict Mode.
+              </Text>
+
+              {/* Input */}
+              <Text className="text-ink-muted ml-2">PIN</Text>
+              <View className="flex-row items-center ml-1 mt-1 border border-zinc-700 bg-zinc-800/50 rounded-md">
+                <TextInput
+                  value={verifyPassword}
+                  onChangeText={(t) => {
+                    setVerifyPassword(t);
+                    setVerifyError("");
+                  }}
+                  secureTextEntry={true}
+                  placeholder="Enter PIN"
+                  placeholderTextColor="#aaa"
+                  className="flex-1 p-2 px-4 text-white"
+                />
+              </View>
+
+              {/* Błąd */}
+              {verifyError !== "" && (
+                <Text className="text-red-400 ml-2 mt-2">{verifyError}</Text>
+              )}
+
+              {/* Przycisk */}
+              <TouchableOpacity
+                onPress={handleDisableStrictMode}
+                className="mt-4 mb-6 rounded-lg bg-red-600 px-4 py-2 items-center"
+              >
+                <Text className="text-white font-medium">
+                  Disable Strict Mode
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </Animated.View>
+        </Modal>
       </View>
     </SafeAreaView>
   );

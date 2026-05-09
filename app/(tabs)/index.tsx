@@ -9,6 +9,7 @@ import {
   syncBlockingState,
 } from "@/src/database/taskService";
 import { TodayTask } from "@/src/database/types";
+import { storage } from "@/src/utils/storage";
 import { useTheme } from "@/themes";
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
@@ -37,6 +38,17 @@ export default function Index() {
   const [selectedTask, setSelectedTask] = useState<TodayTask | null>(null);
 
   const [isModalVisible, setIsModalVisible] = useState(false);
+
+  const [isStrictMode, setIsStrictMode] = useState<boolean>(
+    () => storage.getBoolean("strict_mode") ?? false,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const value = storage.getBoolean("strict_mode") ?? false;
+      setIsStrictMode(value);
+    }, []),
+  );
 
   const loadTasks = async () => {
     setLoading(true);
@@ -221,7 +233,7 @@ export default function Index() {
         onRequestClose={() => setIsModalVisible(false)}
       >
         <TouchableOpacity
-          className="flex-1 justify-end bg-black/70"
+          className="flex-1 justify-end bg-black/10"
           activeOpacity={1}
           onPress={() => setIsModalVisible(false)}
         >
@@ -238,10 +250,6 @@ export default function Index() {
                   <Feather name="x" size={24} color="#9ca3af" />
                 </TouchableOpacity>
               </View>
-
-              <Text className="text-ink-muted mb-2 ml-1 text-sm">
-                Task Name
-              </Text>
               <View className="flex w-full flex-row">
                 <TouchableOpacity
                   className="flex w-[45%] mx-auto bg-primary rounded-xl py-4 items-center mt-4"
@@ -257,7 +265,8 @@ export default function Index() {
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  className="flex w-[45%] mx-auto bg-surface-2 text-primary border border-primary rounded-xl py-4 items-center mt-4"
+                  disabled={isStrictMode}
+                  className={`flex w-[45%] mx-auto bg-surface-2 text-primary border border-primary rounded-xl py-4 items-center mt-4 ${isStrictMode ? "opacity-50" : ""}`}
                   onPress={async () => {
                     if (selectedTask) {
                       await handleTaskPress(selectedTask);

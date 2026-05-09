@@ -6,6 +6,7 @@ import {
   syncBlockingState,
 } from "@/src/database/taskService";
 import { RecurrenceType, TaskType, TodayTask } from "@/src/database/types";
+import { storage } from "@/src/utils/storage";
 import { Feather } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as ImagePicker from "expo-image-picker";
@@ -47,6 +48,17 @@ const Tasks = () => {
     message: string;
     buttons: AlertButton[];
   }>({ visible: false, title: "", message: "", buttons: [] });
+
+  const [isStrictMode, setIsStrictMode] = useState<boolean>(
+    () => storage.getBoolean("strict_mode") ?? false,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const value = storage.getBoolean("strict_mode") ?? false;
+      setIsStrictMode(value);
+    }, []),
+  );
 
   const loadTasks = async () => {
     setLoading(true);
@@ -136,24 +148,33 @@ const Tasks = () => {
   };
 
   const deleteTask = (taskId: number) => {
-    setAlertConfig({
-      visible: true,
-      title: "Delete Task",
-      message:
-        "Are you sure you want to delete this task? Past history will be kept.",
-      buttons: [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            await deactivateTask(db, taskId);
-            await syncBlockingState(db);
-            await loadTasks();
+    if (isStrictMode) {
+      setAlertConfig({
+        visible: true,
+        title: "Delete Task",
+        message: "Strict mode is enabled. You can't delete task.",
+        buttons: [{ text: "OK", style: "cancel" }],
+      });
+    } else {
+      setAlertConfig({
+        visible: true,
+        title: "Delete Task",
+        message:
+          "Are you sure you want to delete this task? Past history will be kept.",
+        buttons: [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Delete",
+            style: "destructive",
+            onPress: async () => {
+              await deactivateTask(db, taskId);
+              await syncBlockingState(db);
+              await loadTasks();
+            },
           },
-        },
-      ],
-    });
+        ],
+      });
+    }
   };
 
   const resetForm = () => {

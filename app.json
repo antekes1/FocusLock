@@ -13,6 +13,7 @@
       "bundleIdentifier": "com.anonymous.focuslock"
     },
     "android": {
+      "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/icon.png",
@@ -43,7 +44,8 @@
       ],
       "expo-sqlite",
       "@react-native-community/datetimepicker",
-      "./plugins/appBlocker"
+      "./plugins/appBlocker",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
