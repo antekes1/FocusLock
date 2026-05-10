@@ -112,29 +112,46 @@ const history = () => {
             historyItems.map((item) => {
               const isSuccess = item.status === "COMPLETED";
               const isPendingVer = item.status === "PENDING_VERIFICATION";
+              const isSkipped = item.status === "SKIPPED"; // ← nowe
 
               const dotColor = isSuccess
                 ? "bg-green-400"
                 : isPendingVer
                   ? "bg-orange-400"
-                  : "bg-red-400";
+                  : isSkipped
+                    ? "bg-yellow-400" // ← nowe
+                    : "bg-red-400";
+
               const shadowClass = isSuccess
                 ? "shadow-[0_0_12px_4px_rgba(74,222,128,0.5)]"
                 : isPendingVer
                   ? "shadow-[0_0_12px_4px_rgba(251,146,60,0.5)]"
-                  : "shadow-[0_0_12px_4px_rgba(248,113,113,0.5)]";
+                  : isSkipped
+                    ? "shadow-[0_0_12px_4px_rgba(250,204,21,0.5)]"
+                    : "shadow-[0_0_12px_4px_rgba(248,113,113,0.5)]";
 
               const textColor = isSuccess
                 ? "text-green-500"
                 : isPendingVer
                   ? "text-orange-500"
-                  : "text-red-500";
-              const icon = isSuccess ? "✓" : isPendingVer ? "⧖" : "✕";
+                  : isSkipped
+                    ? "text-yellow-400"
+                    : "text-red-500";
+
+              const icon = isSuccess
+                ? "✓"
+                : isPendingVer
+                  ? "⧖"
+                  : isSkipped
+                    ? " "
+                    : "✕";
               const label = isSuccess
                 ? "Verified"
                 : isPendingVer
                   ? "Checking..."
-                  : "Missed";
+                  : isSkipped
+                    ? "Skipped"
+                    : "Missed";
 
               return (
                 <View
@@ -145,7 +162,6 @@ const history = () => {
                     className={`w-4 h-4 rounded-full ${dotColor} ${shadowClass}`}
                   />
 
-                  {/* Informacje o zadaniu */}
                   <View className="flex-1 ml-4 justify-center">
                     <Text
                       className="text-ink text-base font-semibold"

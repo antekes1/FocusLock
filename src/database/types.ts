@@ -3,7 +3,8 @@ export type TaskStatus =
   | "PENDING"
   | "PENDING_VERIFICATION"
   | "COMPLETED"
-  | "FAILED";
+  | "FAILED"
+  | "SKIPPED";
 export type RecurrenceType = "ALWAYS" | "DATE_RANGE";
 export type ProofType = "SCREENSHOT" | "CAMERA";
 

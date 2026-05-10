@@ -48,7 +48,7 @@ export async function registerMidnightResetTask() {
   }
 
   await BackgroundTask.registerTaskAsync(MIDNIGHT_RESET_TASK, {
-    minimumInterval: 60, // ← zmień na 15 * 60 przed produkcją
+    minimumInterval: 60,
   });
 }
 

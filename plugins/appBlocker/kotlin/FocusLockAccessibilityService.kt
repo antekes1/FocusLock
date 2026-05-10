@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 
+import java.text.SimpleDateFormat
+import java.util.Date          
+import java.util.Locale
+
 class FocusLockAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
@@ -20,6 +24,8 @@ class FocusLockAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+
+        checkAndResetIfNewDay()
 
         val prefs = getSharedPreferences("focuslock_blocked", Context.MODE_PRIVATE)
         val isEnabled = prefs.getBoolean("blocking_enabled", false)
@@ -42,6 +48,20 @@ class FocusLockAccessibilityService : AccessibilityService() {
             }
             startActivity(intent)
         }
+    }
+
+    private fun checkAndResetIfNewDay() {
+        // Używamy tego samego SharedPreferences co MMKV — "focuslock_blocked"
+        val prefs = getSharedPreferences("focuslock_blocked", Context.MODE_PRIVATE)
+        val lastReset = prefs.getString("last_reset_date_native", "")
+        val today = SimpleDateFormat("EEE MMM dd yyyy", Locale.US).format(Date())
+
+        if (lastReset == today) return
+
+        prefs.edit()
+            .putBoolean("blocking_enabled", true)
+            .putString("last_reset_date_native", today)
+            .apply()
     }
 
     override fun onInterrupt() {}

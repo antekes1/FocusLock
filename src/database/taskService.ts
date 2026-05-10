@@ -25,7 +25,7 @@ export async function getTasksForToday(
       );
   `);
 
-  // 2. Teraz po prostu pobieramy połączone dane (Definicja + Dzisiejszy status) i wysyłamy do FlatList
+  // 2. pobieramy połączone dane (Definicja + Dzisiejszy status) i wysyłamy do FlatList
   const result = await db.getAllAsync<TodayTask>(
     `
     SELECT 
@@ -258,3 +258,12 @@ export async function syncBlockingState(db: SQLiteDatabase): Promise<void> {
   const hasPending = (pending?.count ?? 0) > 0;
   await appBlockerService.setBlockingEnabled(hasPending);
 }
+
+export const markTaskSkipped = async (
+  db: SQLiteDatabase,
+  historyId: number,
+) => {
+  await db.runAsync(`UPDATE TaskHistory SET status = 'SKIPPED' WHERE id = ?`, [
+    historyId,
+  ]);
+};

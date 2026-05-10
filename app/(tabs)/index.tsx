@@ -6,6 +6,7 @@ import StatusBadge from "@/components/inAppWidgets/StatusBadge";
 import {
   getTasksForToday,
   markTaskCompleted,
+  markTaskSkipped,
   syncBlockingState,
 } from "@/src/database/taskService";
 import { TodayTask } from "@/src/database/types";
@@ -20,6 +21,7 @@ import {
   Shield,
   ShieldCheck,
   SquareCheckBigIcon,
+  XIcon,
 } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
@@ -55,7 +57,7 @@ export default function Index() {
     try {
       const result = await getTasksForToday(db);
       setTasks(result);
-      await syncBlockingState(db); // ← dodaj
+      await syncBlockingState(db);
     } catch (error) {
       console.error("Błąd ładowania zadań z serwisu:", error);
     } finally {
@@ -81,6 +83,17 @@ export default function Index() {
       }
     } else {
       alert(`To zadanie wymaga zdjęcia! Promt AI: ${task.aiPrompt}`);
+    }
+  };
+
+  const handleSkipTaskPress = async (task: TodayTask) => {
+    if (task.currentStatus === "COMPLETED") return;
+    try {
+      await markTaskSkipped(db, task.historyId);
+      await syncBlockingState(db);
+      await loadTasks();
+    } catch (error) {
+      console.error("Błąd przy aktualizacji statusu:", error);
     }
   };
 
@@ -123,12 +136,14 @@ export default function Index() {
           ) : (
             tasks.map((task, index) => {
               const isCompleted = task.currentStatus === "COMPLETED";
+              const isSkipped = task.currentStatus === "SKIPPED";
+              const isDone = isCompleted || isSkipped;
 
               return (
                 <View
                   key={task.historyId}
                   className={`flex-row ${index !== 0 ? "border-t border-border" : ""} w-full px-2 py-2 items-center justify-between ${
-                    isCompleted ? "opacity-60" : ""
+                    isDone ? "opacity-60" : ""
                   }`}
                 >
                   <View className="flex-1 flex-row items-center mr-2 min-w-0">
@@ -173,11 +188,20 @@ export default function Index() {
                             className="ml-1"
                           />
                         )}
+
+                        {isSkipped && (
+                          <StatusBadge
+                            variant="zinc"
+                            text="Skipped"
+                            icon={<XIcon size={14} color={c.error} />}
+                            className="ml-1"
+                          />
+                        )}
                       </View>
                     </View>
                   </View>
 
-                  {!isCompleted && (
+                  {!isDone && (
                     <AppButton
                       variant="default"
                       text={
@@ -209,10 +233,7 @@ export default function Index() {
             <Text className="flex text-ink p-1 px-2">Loading...</Text>
           )}
         </View>
-        {/* <Button
-          title="Otwórz Accessibility"
-          onPress={() => appBlockerService.openAccessibilitySettings()}
-        />
+        {/*
         <Button
           title="TEST: Zablokuj przeglądarkę"
           onPress={async () => {
@@ -269,7 +290,7 @@ export default function Index() {
                   className={`flex w-[45%] mx-auto bg-surface-2 text-primary border border-primary rounded-xl py-4 items-center mt-4 ${isStrictMode ? "opacity-50" : ""}`}
                   onPress={async () => {
                     if (selectedTask) {
-                      await handleTaskPress(selectedTask);
+                      await handleSkipTaskPress(selectedTask);
                       setIsModalVisible(false);
                     }
                   }}

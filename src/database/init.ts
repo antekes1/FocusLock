@@ -11,6 +11,7 @@ export async function initializeDatabase(db: SQLiteDatabase) {
     // await db.execAsync("DROP TABLE IF EXISTS TaskHistory;");
     // await db.execAsync("DROP TABLE IF EXISTS BlockingLogs;");
     // await db.execAsync("DROP TABLE IF EXISTS Tasks;");
+    // await db.execAsync(`DROP TABLE IF EXISTS TaskHistory;`);
     // ---------------------------------------------------
 
     // 1. Tabela GŁÓWNA: Definicje Zadań (Szablony)
@@ -30,7 +31,7 @@ export async function initializeDatabase(db: SQLiteDatabase) {
         
         deadline TIME,
         allowSkip BOOLEAN DEFAULT 0,
-        isActive BOOLEAN DEFAULT 1, -- Pozwala "usunąć" zadanie bez usuwania jego historii
+        isActive BOOLEAN DEFAULT 1,
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
       );
     `);
@@ -41,7 +42,7 @@ export async function initializeDatabase(db: SQLiteDatabase) {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         taskId INTEGER NOT NULL,
         date DATE NOT NULL, -- Data wykonania (np. '2026-04-30')
-        status TEXT CHECK(status IN ('PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED')) DEFAULT 'PENDING',
+        status TEXT CHECK(status IN ('PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'SKIPPED')) DEFAULT 'PENDING',
         completedAt DATETIME,
         FOREIGN KEY(taskId) REFERENCES Tasks(id) ON DELETE CASCADE,
         UNIQUE(taskId, date) -- Zapobiega dublowaniu tego samego zadania w jednym dniu!

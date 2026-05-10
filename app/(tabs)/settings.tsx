@@ -1,6 +1,5 @@
 import Toggle from "@/components/inAppWidgets/Toogle";
 import { ThemeKey, useTheme } from "@/src/themes/ThemeContext";
-import { runMidnightResetIfNeeded } from "@/src/utils/midnightReset";
 import { clearPin, savePin, verifyPin } from "@/src/utils/pinService";
 import { storage } from "@/src/utils/storage";
 import { Check, X } from "lucide-react-native";
@@ -206,22 +205,6 @@ const settings = () => {
               onPress={() => setCarryOverBlockEnabled(!carryOverBlockEnabled)}
             />
           </View>
-          {__DEV__ && (
-            <TouchableOpacity
-              onPress={() => {
-                const yesterday = new Date();
-                yesterday.setDate(yesterday.getDate() - 1);
-                storage.set("last_reset_date", yesterday.toDateString());
-                runMidnightResetIfNeeded();
-                alert("Midnight reset executed!");
-              }}
-              className="mt-4 p-3 bg-yellow-600 rounded-lg items-center"
-            >
-              <Text className="text-white font-medium">
-                🧪 Test Midnight Reset
-              </Text>
-            </TouchableOpacity>
-          )}
         </ScrollView>
 
         <Modal
