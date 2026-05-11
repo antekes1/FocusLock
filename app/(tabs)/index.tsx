@@ -3,6 +3,7 @@ import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
 import StatusBadge from "@/components/inAppWidgets/StatusBadge";
 
+import { verifyTaskWithAI } from "@/src/ai/aiVerification";
 import {
   getTasksForToday,
   markTaskCompleted,
@@ -10,9 +11,10 @@ import {
   syncBlockingState,
 } from "@/src/database/taskService";
 import { TodayTask } from "@/src/database/types";
-import { storage } from "@/src/utils/storage";
+import { BlockedApp, blockedAppsStorage, storage } from "@/src/utils/storage";
 import { useTheme } from "@/themes";
 import { Feather } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import {
@@ -28,7 +30,7 @@ import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Index() {
-  const { theme } = useTheme(); // potrzebne tylko do theme.name
+  const { theme } = useTheme();
   const c = theme.colors;
   const now = new Date();
   const dayName = now.toLocaleDateString("en-US", { weekday: "long" });
@@ -38,6 +40,9 @@ export default function Index() {
   const [tasks, setTasks] = useState<TodayTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState<TodayTask | null>(null);
+  const completedCount = tasks.filter(
+    (task) => task.currentStatus === "COMPLETED",
+  ).length;
 
   const [isModalVisible, setIsModalVisible] = useState(false);
 
@@ -45,10 +50,16 @@ export default function Index() {
     () => storage.getBoolean("strict_mode") ?? false,
   );
 
+  const [apps, setApps] = useState<BlockedApp[]>(() =>
+    blockedAppsStorage.load(),
+  );
+
   useFocusEffect(
     useCallback(() => {
       const value = storage.getBoolean("strict_mode") ?? false;
       setIsStrictMode(value);
+      const value2 = blockedAppsStorage.load();
+      setApps(value2);
     }, []),
   );
 
@@ -82,7 +93,37 @@ export default function Index() {
         console.error("Błąd przy aktualizacji statusu:", error);
       }
     } else {
-      alert(`To zadanie wymaga zdjęcia! Promt AI: ${task.aiPrompt}`);
+      const photo = await ImagePicker.launchImageLibraryAsync({
+        base64: true,
+        quality: 0.7,
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      });
+
+      if (photo.canceled || !photo.assets?.[0]?.base64) return;
+
+      const base64 = photo.assets[0].base64!;
+      // TODO: add pending status to task
+      try {
+        const result = await verifyTaskWithAI(
+          base64,
+          task.aiPrompt ?? "",
+          task.referenceImageUri,
+        );
+        console.log("✅ AI Response:", JSON.stringify(result, null, 2));
+        if (result.verified) {
+          try {
+            await markTaskCompleted(db, task.historyId);
+            await syncBlockingState(db);
+            loadTasks();
+          } catch (error) {
+            console.error("Błąd przy aktualizacji statusu:", error);
+          }
+        } else {
+          // TODO: show reason to user and allow retry or skip
+        }
+      } catch (e) {
+        console.error("❌ AI Error:", e);
+      }
     }
   };
 
@@ -106,22 +147,22 @@ export default function Index() {
         </Text>
         <ProgressComponent
           className="mt-6 mb-4"
-          appsRemaining={4}
-          tasksDone={2}
-          totalTasks={6}
+          appsRemaining={tasks.length - completedCount}
+          tasksDone={completedCount}
+          totalTasks={tasks.length}
         />
         <View className="flex-row gap-2">
-          <TaskComponent width={"32%"} taskCount={3} />
+          <TaskComponent width={"32%"} taskCount={tasks.length} />
           <TaskComponent
             width={"32%"}
-            taskCount={1}
+            taskCount={completedCount}
             numberClassName="text-blue-500"
             text="DONE"
             subtext="veryfied"
           />
           <TaskComponent
             width={"32%"}
-            taskCount={4}
+            taskCount={apps.length}
             numberClassName="text-red-600"
             text="Blocked"
             subtext="apps"

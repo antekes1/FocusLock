@@ -18,12 +18,10 @@ const history = () => {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<HistoryStats | null>(null);
 
-  // Funkcja pomocnicza do ładnego formatowania daty (np. "May 03 . 14:32")
   const formatHistoryDate = (
     dateString: string,
     completedAt: string | null,
   ) => {
-    // Jeśli zadanie wykonano, bierzemy dokładną godzinę, w przeciwnym razie samą datę z bazy
     const targetDate = completedAt
       ? new Date(completedAt)
       : new Date(dateString);
@@ -112,14 +110,14 @@ const history = () => {
             historyItems.map((item) => {
               const isSuccess = item.status === "COMPLETED";
               const isPendingVer = item.status === "PENDING_VERIFICATION";
-              const isSkipped = item.status === "SKIPPED"; // ← nowe
+              const isSkipped = item.status === "SKIPPED";
 
               const dotColor = isSuccess
                 ? "bg-green-400"
                 : isPendingVer
                   ? "bg-orange-400"
                   : isSkipped
-                    ? "bg-yellow-400" // ← nowe
+                    ? "bg-yellow-400"
                     : "bg-red-400";
 
               const shadowClass = isSuccess
