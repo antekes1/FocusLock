@@ -267,3 +267,19 @@ export const markTaskSkipped = async (
     historyId,
   ]);
 };
+
+export const markTaskVerificationPending = async (
+  db: SQLiteDatabase,
+  historyId: number,
+) => {
+  await db.runAsync(
+    `UPDATE TaskHistory SET status = 'PENDING_VERIFICATION' WHERE id = ?`,
+    [historyId],
+  );
+};
+
+export const markTaskFailed = async (db: SQLiteDatabase, historyId: number) => {
+  await db.runAsync(`UPDATE TaskHistory SET status = 'FAILED' WHERE id = ?`, [
+    historyId,
+  ]);
+};

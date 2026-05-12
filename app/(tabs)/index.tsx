@@ -1,25 +1,29 @@
+import CustomAlert, { AlertButton } from "@/components/CustomAlert";
 import AppButton from "@/components/inAppWidgets/appButton";
 import TaskComponent from "@/components/inAppWidgets/pillComponent";
 import ProgressComponent from "@/components/inAppWidgets/progresComponent";
 import StatusBadge from "@/components/inAppWidgets/StatusBadge";
-
 import { verifyTaskWithAI } from "@/src/ai/aiVerification";
 import {
   getTasksForToday,
   markTaskCompleted,
+  markTaskFailed,
   markTaskSkipped,
+  markTaskVerificationPending,
   syncBlockingState,
 } from "@/src/database/taskService";
 import { TodayTask } from "@/src/database/types";
 import { BlockedApp, blockedAppsStorage, storage } from "@/src/utils/storage";
 import { useTheme } from "@/themes";
 import { Feather } from "@expo/vector-icons";
+import * as FileSystem from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import {
   Camera,
   CheckIcon,
+  Clock,
   Shield,
   ShieldCheck,
   SquareCheckBigIcon,
@@ -28,6 +32,21 @@ import {
 import { useCallback, useState } from "react";
 import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+function parseExifDate(exifDate: string): Date | null {
+  const parts = exifDate.split(/\D/);
+  if (parts.length < 6) return null;
+  const [year, month, day, hour, min, sec] = parts.map(Number);
+  return new Date(year, month - 1, day, hour, min, sec);
+}
+
+function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
 
 export default function Index() {
   const { theme } = useTheme();
@@ -43,6 +62,13 @@ export default function Index() {
   const completedCount = tasks.filter(
     (task) => task.currentStatus === "COMPLETED",
   ).length;
+
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    buttons: AlertButton[];
+  }>({ visible: false, title: "", message: "", buttons: [] });
 
   const [isModalVisible, setIsModalVisible] = useState(false);
 
@@ -97,32 +123,93 @@ export default function Index() {
         base64: true,
         quality: 0.7,
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        exif: true,
       });
 
       if (photo.canceled || !photo.assets?.[0]?.base64) return;
 
+      const asset = photo.assets[0];
       const base64 = photo.assets[0].base64!;
-      // TODO: add pending status to task
-      try {
-        const result = await verifyTaskWithAI(
-          base64,
-          task.aiPrompt ?? "",
-          task.referenceImageUri,
+      // TODO: check fot meta data of ss time of screen
+
+      // Metadane EXIF
+      const exif = asset.exif;
+      console.log(exif?.DateTimeOriginal);
+
+      const rawDate = exif?.DateTimeOriginal ?? exif?.DateTime;
+      var isToday = false;
+
+      if (!rawDate) {
+        console.log(
+          "⚠️ Brak daty EXIF — prawdopodobnie screenshot lub PNG bez metadanych",
         );
-        console.log("✅ AI Response:", JSON.stringify(result, null, 2));
-        if (result.verified) {
-          try {
-            await markTaskCompleted(db, task.historyId);
-            await syncBlockingState(db);
-            loadTasks();
-          } catch (error) {
-            console.error("Błąd przy aktualizacji statusu:", error);
-          }
-        } else {
-          // TODO: show reason to user and allow retry or skip
+        const info = await FileSystem.getInfoAsync(asset.uri);
+        if (info.exists) {
+          const fallbackDate = new Date(info.modificationTime * 1000);
+          const today = new Date();
+          isToday = isSameDay(fallbackDate, today);
         }
-      } catch (e) {
-        console.error("❌ AI Error:", e);
+      } else {
+        const photoDate = parseExifDate(rawDate);
+
+        if (!photoDate) {
+          console.log("❌ Nie udało się sparsować daty EXIF:", rawDate);
+        } else {
+          const today = new Date();
+          isToday = isSameDay(photoDate, today);
+        }
+      }
+
+      if (isToday) {
+        try {
+          await markTaskVerificationPending(db, task.historyId);
+          await syncBlockingState(db);
+          loadTasks();
+        } catch (error) {
+          console.error("Błąd przy aktualizacji statusu:", error);
+        }
+        try {
+          const result = await verifyTaskWithAI(
+            base64,
+            task.aiPrompt ?? "",
+            task.referenceImageUri,
+          );
+          console.log("✅ AI Response:", JSON.stringify(result, null, 2));
+          if (result.verified) {
+            try {
+              await markTaskCompleted(db, task.historyId);
+              await syncBlockingState(db);
+              loadTasks();
+            } catch (error) {
+              console.error("Błąd przy aktualizacji statusu:", error);
+            }
+          } else {
+            try {
+              await markTaskFailed(db, task.historyId);
+              await syncBlockingState(db);
+              loadTasks();
+            } catch (error) {
+              console.error("Błąd przy aktualizacji statusu:", error);
+            }
+            setAlertConfig({
+              visible: true,
+              title: "Task verification failed",
+              message:
+                "You can try again or skip this task. Reason: " + result.reason,
+              buttons: [{ text: "OK" }],
+            });
+          }
+        } catch (e) {
+          console.error("❌ AI Error:", e);
+        }
+      } else {
+        setAlertConfig({
+          visible: true,
+          title: "Invalid screenshot",
+          message:
+            "The uploaded screenshot is not from today. Please upload a valid screenshot taken today.",
+          buttons: [{ text: "OK" }],
+        });
       }
     }
   };
@@ -178,6 +265,8 @@ export default function Index() {
             tasks.map((task, index) => {
               const isCompleted = task.currentStatus === "COMPLETED";
               const isSkipped = task.currentStatus === "SKIPPED";
+              const isPending = task.currentStatus === "PENDING_VERIFICATION";
+              const isFailed = task.currentStatus === "FAILED";
               const isDone = isCompleted || isSkipped;
 
               return (
@@ -238,11 +327,29 @@ export default function Index() {
                             className="ml-1"
                           />
                         )}
+
+                        {isPending && (
+                          <StatusBadge
+                            variant="zinc"
+                            text="Pending"
+                            icon={<Clock size={14} color={c.warning} />}
+                            className="ml-1"
+                          />
+                        )}
+
+                        {isFailed && (
+                          <StatusBadge
+                            variant="zinc"
+                            text="Failed"
+                            icon={<XIcon size={14} color={c.error} />}
+                            className="ml-1"
+                          />
+                        )}
                       </View>
                     </View>
                   </View>
 
-                  {!isDone && (
+                  {!isDone && !isPending && (
                     <AppButton
                       variant="default"
                       text={
@@ -343,6 +450,12 @@ export default function Index() {
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
+      <CustomAlert
+        {...alertConfig}
+        onDismiss={() =>
+          setAlertConfig((prev) => ({ ...prev, visible: false }))
+        }
+      />
     </SafeAreaView>
   );
 }
