@@ -3,6 +3,7 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 
 const PIN_KEY = "focuslock_strict_pin";
+const TOKEN_KEY = "focuslock_token";
 
 async function hashPin(pin: string): Promise<string> {
   return await Crypto.digestStringAsync(
@@ -29,4 +30,17 @@ export async function hasPin(): Promise<boolean> {
 
 export async function clearPin(): Promise<void> {
   await SecureStore.deleteItemAsync(PIN_KEY);
+}
+
+export async function saveToken(token: string): Promise<void> {
+  await SecureStore.setItemAsync("api_key", token);
+}
+
+export async function getToken(): Promise<string | null> {
+  const key = await SecureStore.getItemAsync("api_key");
+  return key;
+}
+
+export async function clearToken(): Promise<void> {
+  await SecureStore.deleteItemAsync("api_key");
 }

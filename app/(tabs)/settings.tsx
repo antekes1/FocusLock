@@ -1,8 +1,9 @@
+import { AISettingsCard } from "@/components/AIPicker";
 import Toggle from "@/components/inAppWidgets/Toogle";
 import { ThemeKey, useTheme } from "@/src/themes/ThemeContext";
 import { clearPin, savePin, verifyPin } from "@/src/utils/pinService";
 import { storage } from "@/src/utils/storage";
-import { Check, X } from "lucide-react-native";
+import { Check, ChevronRight, X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -46,6 +47,7 @@ const themes = [
 
 const settings = () => {
   const { themeKey, setTheme, theme } = useTheme();
+  const c = theme.colors;
 
   const [strickModeEnabled, setStrickModeEnabled] = useState<boolean>(
     () => storage.getBoolean("strict_mode") ?? false,
@@ -62,6 +64,8 @@ const settings = () => {
   const [isVerifyModalVisible, setIsVerifyModalVisible] = useState(false);
   const [verifyPassword, setVerifyPassword] = useState("");
   const [verifyError, setVerifyError] = useState("");
+
+  const [isModalVisible2, setIsModalVisible2] = useState(false);
 
   // Animacja przesunięcia sheetu
   const translateY = useRef(new Animated.Value(0)).current;
@@ -206,6 +210,44 @@ const settings = () => {
             />
           </View>
         </ScrollView>
+
+        <Text className="flex text-xs ml-1 tracking-widest text-ink-faint uppercase mt-4">
+          AI
+        </Text>
+        <ScrollView className="flex flex-col rounded-lg border border-border p-2 px-4 bg-surface">
+          <TouchableOpacity
+            onPress={() => setIsModalVisible2(true)}
+            className="flex flex-row justify-between items-center my-2"
+          >
+            <View>
+              <Text className="text-ink">Set API Key</Text>
+              <Text className="text-ink-muted">
+                Enter your API key for AI integration
+              </Text>
+            </View>
+            <ChevronRight size={20} className="flex" color={c.text} />
+          </TouchableOpacity>
+        </ScrollView>
+
+        <Modal
+          transparent
+          animationType="fade"
+          visible={isModalVisible2}
+          onRequestClose={() => setIsModalVisible2(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => setIsModalVisible2(false)}
+            className="flex-1 justify-center items-center bg-black/70 px-6"
+          >
+            <TouchableOpacity
+              activeOpacity={1}
+              className="w-full bg-neutral-900 border border-neutral-800 rounded-2xl p-6 shadow-lg"
+            >
+              <AISettingsCard />
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
 
         <Modal
           visible={isModalVisible}

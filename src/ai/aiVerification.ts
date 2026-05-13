@@ -1,8 +1,6 @@
+import * as SecureStore from "expo-secure-store";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompts";
-import {
-  AIVerificationResult,
-  verifyWithOpenRouter,
-} from "./providers/openrouter";
+import { AIVerificationResult } from "./providers/openrouter";
 
 export const verifyTaskWithAI = async (
   base64Image: string,
@@ -23,10 +21,17 @@ export const verifyTaskWithAI = async (
 
   const userPrompt = buildUserPrompt(aiPrompt);
 
-  return verifyWithOpenRouter(
-    base64Image,
-    userPrompt,
-    SYSTEM_PROMPT,
-    refBase64,
-  );
+  const provider = await SecureStore.getItemAsync("ai_provider");
+  switch (provider) {
+    case "openrouter":
+    default: {
+      const { verifyWithOpenRouter } = await import("./providers/openrouter");
+      return verifyWithOpenRouter(
+        base64Image,
+        userPrompt,
+        SYSTEM_PROMPT,
+        refBase64,
+      );
+    }
+  }
 };

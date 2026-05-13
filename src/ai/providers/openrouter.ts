@@ -1,8 +1,5 @@
+import * as SecureStore from "expo-secure-store";
 import { z } from "zod";
-
-const OPENROUTER_API_KEY =
-  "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";
-const OPENROUTER_MODEL = "google/gemma-4-31b-it:free";
 
 const VerificationSchema = z.object({
   verified: z.boolean(),
@@ -58,6 +55,12 @@ export const verifyWithOpenRouter = async (
   systemPrompt: string,
   referenceImageBase64?: string | null,
 ): Promise<AIVerificationResult> => {
+  const key = await SecureStore.getItemAsync("api_key");
+  const model = await SecureStore.getItemAsync("ai_model");
+
+  const OPENROUTER_API_KEY = key || "";
+  const OPENROUTER_MODEL = model || "google/gemma-4-31b-it:free";
+
   const imageContent: object[] = [
     { type: "text", text: userPrompt },
     {
