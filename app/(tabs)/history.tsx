@@ -76,8 +76,8 @@ const history = () => {
             width={"32%"}
             taskCount={stats?.completedTotal ?? 0}
             numberClassName="text-blue-300"
-            text="Completed"
-            subtext="of all 21 tasks"
+            text="Done"
+            subtext="of all tasks"
           />
           <TaskComponent
             width={"32%"}

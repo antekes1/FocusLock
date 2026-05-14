@@ -18,7 +18,7 @@ import { useTheme } from "@/themes";
 import { Feather } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import {
   Camera,
@@ -30,7 +30,14 @@ import {
   XIcon,
 } from "lucide-react-native";
 import { useCallback, useState } from "react";
-import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Modal,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 function parseExifDate(exifDate: string): Date | null {
@@ -108,6 +115,16 @@ export default function Index() {
     }, []),
   );
 
+  const updateStatus = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+      await syncBlockingState(db);
+      loadTasks();
+    } catch (error) {
+      console.error("Błąd przy aktualizacji statusu:", error);
+    }
+  };
+
   const handleTaskPress = async (task: TodayTask) => {
     if (task.currentStatus === "COMPLETED") return;
     if (task.type === "MANUAL") {
@@ -161,36 +178,23 @@ export default function Index() {
       }
 
       if (isToday) {
-        try {
-          await markTaskVerificationPending(db, task.historyId);
-          await syncBlockingState(db);
-          loadTasks();
-        } catch (error) {
-          console.error("Błąd przy aktualizacji statusu:", error);
-        }
+        await updateStatus(() =>
+          markTaskVerificationPending(db, task.historyId),
+        );
+
         try {
           const result = await verifyTaskWithAI(
             base64,
             task.aiPrompt ?? "",
             task.referenceImageUri,
           );
+
           console.log("✅ AI Response:", JSON.stringify(result, null, 2));
+
           if (result.verified) {
-            try {
-              await markTaskCompleted(db, task.historyId);
-              await syncBlockingState(db);
-              loadTasks();
-            } catch (error) {
-              console.error("Błąd przy aktualizacji statusu:", error);
-            }
+            await updateStatus(() => markTaskCompleted(db, task.historyId));
           } else {
-            try {
-              await markTaskFailed(db, task.historyId);
-              await syncBlockingState(db);
-              loadTasks();
-            } catch (error) {
-              console.error("Błąd przy aktualizacji statusu:", error);
-            }
+            await updateStatus(() => markTaskFailed(db, task.historyId));
             setAlertConfig({
               visible: true,
               title: "Task verification failed",
@@ -199,8 +203,34 @@ export default function Index() {
               buttons: [{ text: "OK" }],
             });
           }
-        } catch (e) {
-          console.error("❌ AI Error:", e);
+        } catch (error) {
+          console.error("❌ AI Error:", error);
+          const message =
+            error instanceof Error ? error.message : "Nieznany błąd";
+
+          await updateStatus(() => markTaskFailed(db, task.historyId));
+
+          if (message.includes("Nieprawidłowy klucz API")) {
+            Alert.alert(
+              "Błąd klucza API",
+              "Twój klucz API jest nieprawidłowy. Przejdź do ustawień i wprowadź poprawny klucz.",
+              [
+                { text: "Anuluj", style: "cancel" },
+                { text: "Ustawienia", onPress: () => router.push("/settings") },
+              ],
+            );
+            return;
+          }
+
+          const isServerError =
+            message.includes("502") || message.includes("503");
+
+          Alert.alert(
+            "Błąd AI",
+            isServerError
+              ? "Serwer AI jest chwilowo niedostępny. Spróbuj ponownie za chwilę."
+              : message,
+          );
         }
       } else {
         setAlertConfig({

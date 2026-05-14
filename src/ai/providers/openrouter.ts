@@ -25,12 +25,10 @@ const VERIFICATION_JSON_SCHEMA = {
 };
 
 const extractJSON = (raw: string): unknown => {
-  // 1. Spróbuj wprost
   try {
     return JSON.parse(raw);
   } catch {}
 
-  // 2. Strip markdown code block
   const mdMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (mdMatch) {
     try {
@@ -38,7 +36,6 @@ const extractJSON = (raw: string): unknown => {
     } catch {}
   }
 
-  // 3. Wytnij pierwszy obiekt JSON z tekstu
   const jsonMatch = raw.match(/\{[\s\S]*\}/);
   if (jsonMatch) {
     try {
@@ -49,17 +46,20 @@ const extractJSON = (raw: string): unknown => {
   throw new Error(`Cannot extract JSON from: ${raw}`);
 };
 
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
 export const verifyWithOpenRouter = async (
   base64Image: string,
   userPrompt: string,
   systemPrompt: string,
   referenceImageBase64?: string | null,
+  retries = 3,
 ): Promise<AIVerificationResult> => {
   const key = await SecureStore.getItemAsync("api_key");
   const model = await SecureStore.getItemAsync("ai_model");
 
-  const OPENROUTER_API_KEY = key || "";
-  const OPENROUTER_MODEL = model || "google/gemma-4-31b-it:free";
+  const apiKey = key || "";
+  const aiModel = model || "google/gemma-4-31b-it:free";
 
   const imageContent: object[] = [
     { type: "text", text: userPrompt },
@@ -80,33 +80,65 @@ export const verifyWithOpenRouter = async (
     });
   }
 
-  const response = await fetch(
-    "https://openrouter.ai/api/v1/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-        "Content-Type": "application/json",
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const response = await fetch(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: aiModel,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: imageContent },
+          ],
+          response_format: VERIFICATION_JSON_SCHEMA,
+        }),
       },
-      body: JSON.stringify({
-        model: OPENROUTER_MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: imageContent },
-        ],
-        response_format: VERIFICATION_JSON_SCHEMA,
-      }),
-    },
-  );
+    );
 
-  if (!response.ok) {
-    const err = await response.text();
-    throw new Error(`OpenRouter error ${response.status}: ${err}`);
+    if (!response.ok) {
+      const err = await response.text();
+      const isRetryable = response.status === 502 || response.status === 503;
+
+      // ✅ Błędy których nie ma sensu retry'ować
+      if (response.status === 401) {
+        throw new Error("Nieprawidłowy klucz API. Sprawdź ustawienia.");
+      }
+
+      if (response.status === 403) {
+        throw new Error(
+          "Brak dostępu. Klucz API nie ma uprawnień do tego modelu.",
+        );
+      }
+
+      if (response.status === 429) {
+        throw new Error("Przekroczono limit requestów. Spróbuj za chwilę.");
+      }
+
+      if (response.status === 400) {
+        throw new Error("Nieprawidłowy request. Sprawdź wybrany model.");
+      }
+
+      if (isRetryable && attempt < retries) {
+        console.warn(
+          `⚠️ Attempt ${attempt} failed (${response.status}), retrying in ${attempt * 1500}ms...`,
+        );
+        await sleep(attempt * 1500);
+        continue;
+      }
+
+      throw new Error(`OpenRouter error ${response.status}: ${err}`);
+    }
+
+    const data = await response.json();
+    const raw = data.choices?.[0]?.message?.content;
+    const parsed = extractJSON(raw);
+    return VerificationSchema.parse(parsed);
   }
 
-  const data = await response.json();
-  const raw = data.choices?.[0]?.message?.content;
-
-  const parsed = extractJSON(raw);
-  return VerificationSchema.parse(parsed);
+  throw new Error("Max retries exceeded");
 };

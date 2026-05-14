@@ -226,11 +226,34 @@ export function AISettingsCard() {
   const [provider, setProvider] = useState(INITIAL_PROVIDERS[0]);
   const [model, setModel] = useState(null);
   const [apiKey, setApiKey] = useState("");
+  const [savedModelLoaded, setSavedModelLoaded] = useState(false);
 
   useEffect(() => {
     SecureStore.getItemAsync("api_key").then((saved) => {
       if (saved) setApiKey(saved);
     });
+  }, []);
+
+  useEffect(() => {
+    const loadSaved = async () => {
+      const [savedKey, savedModel, savedProvider] = await Promise.all([
+        SecureStore.getItemAsync("api_key"),
+        SecureStore.getItemAsync("ai_model"),
+        SecureStore.getItemAsync("ai_provider"),
+      ]);
+
+      if (savedKey) setApiKey(savedKey);
+      if (savedModel) {
+        setModel(savedModel);
+        setSavedModelLoaded(true);
+      }
+      if (savedProvider) {
+        const p = providers.find((x) => x.id === savedProvider);
+        if (p) setProvider(p);
+      }
+    };
+
+    loadSaved();
   }, []);
 
   const handleSave = async () => {
@@ -260,8 +283,10 @@ export function AISettingsCard() {
           ),
         );
 
-        // ustaw pierwszy model jako domyślny
-        setModel(visionModels[0] ?? null);
+        setSavedModelLoaded((loaded) => {
+          if (!loaded) setModel(visionModels[0] ?? null);
+          return loaded;
+        });
       })
       .catch(() => {
         setProviders((prev) =>
@@ -325,9 +350,7 @@ export function AISettingsCard() {
 
       {/* Save */}
       <TouchableOpacity
-        onPress={() => {
-          handleSave;
-        }}
+        onPress={handleSave}
         disabled={!apiKey || !model}
         className={`w-full rounded-xl py-3 items-center ${
           apiKey && model ? "bg-primary" : "bg-neutral-800"
