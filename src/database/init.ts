@@ -15,39 +15,40 @@ export async function initializeDatabase(db: SQLiteDatabase) {
     // ---------------------------------------------------
 
     // 1. Tabela GŁÓWNA: Definicje Zadań (Szablony)
+    // Tabela Tasks
     await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS Tasks (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        title TEXT NOT NULL,
-        description TEXT,
-        aiPrompt TEXT,
-        referenceImageUri TEXT,
-        type TEXT CHECK(type IN ('MANUAL', 'AI_VERIFIED')) NOT NULL,
-        
-        -- NOWE POLA: Harmonogram zadania
-        recurrence TEXT CHECK(recurrence IN ('ALWAYS', 'DATE_RANGE')) DEFAULT 'ALWAYS',
-        startDate DATE, -- Wypełnione jeśli recurrence = 'DATE_RANGE' (YYYY-MM-DD)
-        endDate DATE,   -- Wypełnione jeśli recurrence = 'DATE_RANGE' (YYYY-MM-DD)
-        
-        deadline TIME,
-        allowSkip BOOLEAN DEFAULT 0,
-        isActive BOOLEAN DEFAULT 1,
-        createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
+  CREATE TABLE IF NOT EXISTS Tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT,
+    aiPrompt TEXT,
+    referenceImageUri TEXT,
+    type TEXT CHECK(type IN ('MANUAL', 'AI_VERIFIED')) NOT NULL,
+    recurrence TEXT CHECK(recurrence IN ('ALWAYS', 'DATE_RANGE')) DEFAULT 'ALWAYS',
+    startDate DATE,
+    endDate DATE,
+    deadline TIME,
+    allowSkip BOOLEAN DEFAULT 0,
+    isActive BOOLEAN DEFAULT 1,
+    hasProgress BOOLEAN DEFAULT 0,
+    progressTarget INTEGER DEFAULT 1, 
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
 
-    // 2. NOWA Tabela: Historia Zadań na dany dzień
+    // Tabela TaskHistory
     await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS TaskHistory (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        taskId INTEGER NOT NULL,
-        date DATE NOT NULL, -- Data wykonania (np. '2026-04-30')
-        status TEXT CHECK(status IN ('PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'SKIPPED')) DEFAULT 'PENDING',
-        completedAt DATETIME,
-        FOREIGN KEY(taskId) REFERENCES Tasks(id) ON DELETE CASCADE,
-        UNIQUE(taskId, date) -- Zapobiega dublowaniu tego samego zadania w jednym dniu!
-      );
-    `);
+  CREATE TABLE IF NOT EXISTS TaskHistory (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    taskId INTEGER NOT NULL,
+    date DATE NOT NULL,
+    status TEXT CHECK(status IN ('PENDING', 'PENDING_VERIFICATION', 'COMPLETED', 'FAILED', 'SKIPPED')) DEFAULT 'PENDING',
+    completedAt DATETIME,
+    progressCount INTEGER DEFAULT 0,
+    FOREIGN KEY(taskId) REFERENCES Tasks(id) ON DELETE CASCADE,
+    UNIQUE(taskId, date)
+  );
+`);
 
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS TaskProofs (

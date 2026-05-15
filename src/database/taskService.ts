@@ -5,6 +5,7 @@ import {
   HistoryItem,
   HistoryStats,
   RecurrenceType,
+  TaskStatus,
   TaskType,
   TodayTask,
 } from "./types";
@@ -25,18 +26,19 @@ export async function getTasksForToday(
       );
   `);
 
-  // 2. pobieramy połączone dane (Definicja + Dzisiejszy status) i wysyłamy do FlatList
+  // 2. pobieramy połączone dane (Definicja + Dzisiejszy status)
   const result = await db.getAllAsync<TodayTask>(
     `
-    SELECT 
-      t.*, 
-      h.id as historyId, 
-      h.status as currentStatus 
-    FROM TaskHistory h
-    JOIN Tasks t ON h.taskId = t.id
-    WHERE h.date = ? AND t.isActive = 1
-    ORDER BY t.createdAt DESC;
-  `,
+  SELECT
+    t.*,
+    h.id as historyId,
+    h.status as currentStatus,
+    h.progressCount
+  FROM TaskHistory h
+  JOIN Tasks t ON h.taskId = t.id
+  WHERE h.date = ? AND t.isActive = 1
+  ORDER BY t.createdAt DESC;
+`,
     [today],
   );
 
@@ -68,6 +70,8 @@ export interface NewTaskInput {
   endDate?: string; // Wymagane dla DATE_RANGE (YYYY-MM-DD)
   deadline?: string; // np. "22:00"
   allowSkip?: boolean; // Domyślnie false (Strict Mode)
+  hasProgress?: boolean; // czy włączyć tryb licznika
+  progressTarget?: number;
 }
 
 export async function addTask(
@@ -75,34 +79,27 @@ export async function addTask(
   input: NewTaskInput,
 ): Promise<number> {
   if (input.type === "AI_VERIFIED" && !input.aiPrompt) {
-    throw new Error(
-      "Zadanie weryfikowane przez AI musi posiadać prompt (instrukcję).",
-    );
+    throw new Error("Zadanie weryfikowane przez AI musi posiadać prompt.");
   }
   if (
     input.recurrence === "DATE_RANGE" &&
     (!input.startDate || !input.endDate)
   ) {
-    throw new Error(
-      "Zadania okresowe muszą mieć zdefiniowaną datę początkową i końcową.",
-    );
+    throw new Error("Zadania okresowe muszą mieć datę początkową i końcową.");
   }
-
-  const allowSkipInt = input.allowSkip ? 1 : 0;
+  if (
+    input.hasProgress &&
+    (!input.progressTarget || input.progressTarget < 2)
+  ) {
+    throw new Error("Zadanie z progressem musi mieć progressTarget >= 2.");
+  }
 
   const result = await db.runAsync(
     `INSERT INTO Tasks (
-      title, 
-      description, 
-      type, 
-      aiPrompt, 
-      referenceImageUri, 
-      recurrence, 
-      startDate, 
-      endDate, 
-      deadline, 
-      allowSkip
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      title, description, type, aiPrompt, referenceImageUri,
+      recurrence, startDate, endDate, deadline, allowSkip,
+      hasProgress, progressTarget
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.title,
       input.description || null,
@@ -113,7 +110,9 @@ export async function addTask(
       input.startDate || null,
       input.endDate || null,
       input.deadline || null,
-      allowSkipInt,
+      input.allowSkip ? 1 : 0,
+      input.hasProgress ? 1 : 0,
+      input.progressTarget ?? 1,
     ],
   );
   return result.lastInsertRowId;
@@ -148,19 +147,20 @@ export async function getRecentTaskHistory(
   db: SQLiteDatabase,
 ): Promise<HistoryItem[]> {
   const result = await db.getAllAsync<HistoryItem>(`
-    SELECT 
-      h.id as historyId, 
-      t.title, 
-      t.type, 
-      h.date, 
-      h.status, 
-      h.completedAt 
+    SELECT
+      h.id as historyId,
+      t.title,
+      t.type,
+      h.date,
+      h.status,
+      h.completedAt,
+      h.progressCount,
+      t.progressTarget
     FROM TaskHistory h
     JOIN Tasks t ON h.taskId = t.id
     ORDER BY h.date DESC, h.completedAt DESC
     LIMIT 50;
   `);
-
   return result;
 }
 
@@ -283,3 +283,48 @@ export const markTaskFailed = async (db: SQLiteDatabase, historyId: number) => {
     historyId,
   ]);
 };
+
+export async function incrementTaskProgress(
+  db: SQLiteDatabase,
+  historyId: number,
+): Promise<{ progressCount: number; status: TaskStatus }> {
+  const row = await db.getFirstAsync<{
+    progressCount: number;
+    progressTarget: number;
+    status: TaskStatus;
+  }>(
+    `
+    SELECT h.progressCount, t.progressTarget, h.status
+    FROM TaskHistory h
+    JOIN Tasks t ON h.taskId = t.id
+    WHERE h.id = ?
+    `,
+    [historyId],
+  );
+
+  if (!row) throw new Error(`Historia o id ${historyId} nie istnieje.`);
+
+  if (row.status === "COMPLETED") {
+    return { progressCount: row.progressCount, status: row.status };
+  }
+
+  const newCount = row.progressCount + 1;
+  const isFinished = newCount >= row.progressTarget;
+  const newStatus: TaskStatus = isFinished ? "COMPLETED" : "PENDING";
+  const completedAt = isFinished ? new Date().toISOString() : null;
+
+  await db.runAsync(
+    `UPDATE TaskHistory
+     SET progressCount = ?,
+         status = ?,
+         completedAt = COALESCE(?, completedAt)
+     WHERE id = ?`,
+    [newCount, newStatus, completedAt, historyId],
+  );
+
+  if (isFinished) {
+    await syncBlockingState(db);
+  }
+
+  return { progressCount: newCount, status: newStatus };
+}

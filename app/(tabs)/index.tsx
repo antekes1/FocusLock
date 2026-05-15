@@ -6,6 +6,7 @@ import StatusBadge from "@/components/inAppWidgets/StatusBadge";
 import { verifyTaskWithAI } from "@/src/ai/aiVerification";
 import {
   getTasksForToday,
+  incrementTaskProgress,
   markTaskCompleted,
   markTaskFailed,
   markTaskSkipped,
@@ -24,6 +25,8 @@ import {
   Camera,
   CheckIcon,
   Clock,
+  PlusIcon,
+  Repeat,
   Shield,
   ShieldCheck,
   SquareCheckBigIcon,
@@ -127,9 +130,14 @@ export default function Index() {
 
   const handleTaskPress = async (task: TodayTask) => {
     if (task.currentStatus === "COMPLETED") return;
+    const isProgressTask = task.hasProgress && task.progressTarget > 1;
     if (task.type === "MANUAL") {
       try {
-        await markTaskCompleted(db, task.historyId);
+        if (isProgressTask) {
+          await incrementTaskProgress(db, task.historyId);
+        } else {
+          await markTaskCompleted(db, task.historyId);
+        }
         await syncBlockingState(db);
         loadTasks();
       } catch (error) {
@@ -192,7 +200,13 @@ export default function Index() {
           console.log("✅ AI Response:", JSON.stringify(result, null, 2));
 
           if (result.verified) {
-            await updateStatus(() => markTaskCompleted(db, task.historyId));
+            if (isProgressTask) {
+              await incrementTaskProgress(db, task.historyId);
+              await syncBlockingState(db);
+              loadTasks();
+            } else {
+              await updateStatus(() => markTaskCompleted(db, task.historyId));
+            }
           } else {
             await updateStatus(() => markTaskFailed(db, task.historyId));
             setAlertConfig({
@@ -299,110 +313,126 @@ export default function Index() {
               const isFailed = task.currentStatus === "FAILED";
               const isDone = isCompleted || isSkipped;
 
+              const isProgressTask =
+                task.hasProgress && task.progressTarget > 1;
+              const progressCount = task.progressCount ?? 0;
+              const progressTarget = task.progressTarget ?? 1;
+              const progressPercent = Math.min(
+                progressCount / progressTarget,
+                1,
+              );
+
               return (
                 <View
                   key={task.historyId}
-                  className={`flex-row ${index !== 0 ? "border-t border-border" : ""} w-full px-2 py-2 items-center justify-between ${
-                    isDone ? "opacity-60" : ""
-                  }`}
+                  className={`${index !== 0 ? "border-t border-border" : ""} w-full px-2 py-2 ${isDone ? "opacity-60" : ""}`}
                 >
-                  <View className="flex-1 flex-row items-center mr-2 min-w-0">
-                    <View className="border rounded-sm p-1 border-border bg-primary shrink-0">
-                      <Shield size={20} color={"#000000"} />
-                    </View>
-
-                    <View className="flex-col justify-start ml-2 min-w-0 shrink">
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-1 flex-row items-center mr-2 min-w-0">
+                      <View className="border rounded-sm p-1 border-border bg-primary shrink-0">
+                        <Shield size={20} color={"#000000"} />
+                      </View>
                       <Text
                         numberOfLines={2}
-                        className={`text-md shrink ${
-                          isCompleted
-                            ? "text-gray-500 line-through"
-                            : "text-ink"
-                        }`}
+                        className={`ml-2 text-md flex-1 ${isCompleted ? "text-gray-500 line-through" : "text-ink"}`}
                       >
                         {task.title}
                       </Text>
-
-                      <View className="flex-row items-center mt-1">
-                        {task.type === "AI_VERIFIED" ? (
-                          <StatusBadge
-                            variant="primary"
-                            text="screenshot"
-                            icon={<Camera size={14} color={c.primaryHex} />}
-                          />
-                        ) : (
-                          <StatusBadge
-                            variant="zinc"
-                            text="manual"
-                            icon={
-                              <SquareCheckBigIcon size={14} color={"#a1a1aa"} />
-                            }
-                          />
-                        )}
-
-                        {isCompleted && (
-                          <StatusBadge
-                            variant="zinc"
-                            text="Done"
-                            icon={<CheckIcon size={14} color={c.success} />}
-                            className="ml-1"
-                          />
-                        )}
-
-                        {isSkipped && (
-                          <StatusBadge
-                            variant="zinc"
-                            text="Skipped"
-                            icon={<XIcon size={14} color={c.error} />}
-                            className="ml-1"
-                          />
-                        )}
-
-                        {isPending && (
-                          <StatusBadge
-                            variant="zinc"
-                            text="Pending"
-                            icon={<Clock size={14} color={c.warning} />}
-                            className="ml-1"
-                          />
-                        )}
-
-                        {isFailed && (
-                          <StatusBadge
-                            variant="zinc"
-                            text="Failed"
-                            icon={<XIcon size={14} color={c.error} />}
-                            className="ml-1"
-                          />
-                        )}
-                      </View>
                     </View>
+
+                    {!isDone && !isPending && (
+                      <AppButton
+                        variant="default"
+                        adjustsFontSizeToFit
+                        numberOfLines={1}
+                        className="shrink-0"
+                        text={
+                          isProgressTask && task.type === "MANUAL"
+                            ? progressCount === 0
+                              ? "Start"
+                              : "+1"
+                            : task.type === "AI_VERIFIED"
+                              ? "Verify & unlock"
+                              : "Mark Done"
+                        }
+                        icon={
+                          isProgressTask && task.type === "MANUAL" ? (
+                            progressCount === 0 ? (
+                              <CheckIcon size={16} color={c.text} />
+                            ) : (
+                              <PlusIcon size={16} color={c.text} />
+                            )
+                          ) : task.type === "AI_VERIFIED" ? (
+                            <ShieldCheck size={16} color={c.text} />
+                          ) : (
+                            <CheckIcon size={16} color={c.text} />
+                          )
+                        }
+                        onPress={() => {
+                          setSelectedTask(task);
+                          setIsModalVisible(true);
+                        }}
+                      />
+                    )}
                   </View>
 
-                  {!isDone && !isPending && (
-                    <AppButton
-                      variant="default"
-                      text={
-                        task.type === "AI_VERIFIED"
-                          ? "Verify & unlock"
-                          : "Mark Done"
-                      }
-                      adjustsFontSizeToFit
-                      numberOfLines={1}
-                      className="shrink-0"
-                      icon={
-                        task.type === "AI_VERIFIED" ? (
-                          <ShieldCheck size={16} color={c.text} />
-                        ) : (
-                          <CheckIcon size={16} color={c.text} />
-                        )
-                      }
-                      onPress={() => {
-                        setSelectedTask(task);
-                        setIsModalVisible(true);
-                      }}
-                    />
-                  )}
+                  <View className="ml-9 mt-1">
+                    <View className="flex-row items-center flex-wrap gap-1">
+                      {task.type === "AI_VERIFIED" ? (
+                        <StatusBadge
+                          variant="primary"
+                          text="screenshot"
+                          icon={<Camera size={14} color={c.primaryHex} />}
+                        />
+                      ) : (
+                        <StatusBadge
+                          variant="zinc"
+                          text="manual"
+                          icon={
+                            <SquareCheckBigIcon size={14} color={"#a1a1aa"} />
+                          }
+                        />
+                      )}
+
+                      {isProgressTask && !isDone && !isPending ? (
+                        <StatusBadge
+                          variant="zinc"
+                          text={`${progressCount}/${progressTarget}`}
+                          icon={<Repeat size={14} color={"#a1a1aa"} />}
+                        />
+                      ) : null}
+
+                      {isCompleted && (
+                        <StatusBadge
+                          variant="zinc"
+                          text="Done"
+                          icon={<CheckIcon size={14} color={c.success} />}
+                        />
+                      )}
+
+                      {isSkipped && (
+                        <StatusBadge
+                          variant="zinc"
+                          text="Skipped"
+                          icon={<XIcon size={14} color={c.error} />}
+                        />
+                      )}
+                      {isPending && (
+                        <StatusBadge
+                          variant="zinc"
+                          text="Pending"
+                          icon={<Clock size={14} color={c.warning} />}
+                        />
+                      )}
+                      {isFailed && (
+                        <StatusBadge
+                          variant="zinc"
+                          text="Failed"
+                          icon={<XIcon size={14} color={c.error} />}
+                        />
+                      )}
+                    </View>
+                  </View>
                 </View>
               );
             })

@@ -22,6 +22,9 @@ export interface Task {
   deadline: string | null;
   allowSkip: boolean;
   isActive: boolean;
+
+  hasProgress: boolean;
+  progressTarget: number;
 }
 
 // 2. Historia wykonania na dany dzień
@@ -31,12 +34,14 @@ export interface TaskHistory {
   date: string;
   status: TaskStatus;
   completedAt: string | null;
+  progressCount: number;
 }
 
 // 3. Pełen model potrzebny do UI (Połączenie definicji i dzisiejszego statusu)
 export interface TodayTask extends Task {
   historyId: number;
   currentStatus: TaskStatus;
+  progressCount: number;
 }
 
 export interface HistoryItem {
@@ -46,6 +51,8 @@ export interface HistoryItem {
   date: TaskHistory["date"]; // 'string' (YYYY-MM-DD)
   status: TaskHistory["status"]; // używa naszego zdefiniowanego typu TaskStatus!
   completedAt: TaskHistory["completedAt"]; // 'string' | null
+  progressCount: number;
+  progressTarget: number;
 }
 
 export interface HistoryStats {

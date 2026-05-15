@@ -18,6 +18,7 @@ import {
   Image,
   Modal,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -48,6 +49,9 @@ const Tasks = () => {
     message: string;
     buttons: AlertButton[];
   }>({ visible: false, title: "", message: "", buttons: [] });
+
+  const [hasProgress, setHasProgress] = useState(false);
+  const [progressTarget, setProgressTarget] = useState("2");
 
   const [isStrictMode, setIsStrictMode] = useState<boolean>(
     () => storage.getBoolean("strict_mode") ?? false,
@@ -115,6 +119,11 @@ const Tasks = () => {
       Alert.alert("Error", "End date cannot be earlier than start date.");
       return;
     }
+    const parsedTarget = parseInt(progressTarget, 10);
+    if (hasProgress && (isNaN(parsedTarget) || parsedTarget < 2)) {
+      Alert.alert("Error", "Progress target must be at least 2.");
+      return;
+    }
 
     try {
       await addTask(db, {
@@ -136,6 +145,8 @@ const Tasks = () => {
             ? referenceImageUri
             : undefined,
         allowSkip: false,
+        hasProgress,
+        progressTarget: hasProgress ? parsedTarget : 1,
       });
       await syncBlockingState(db);
       setIsModalVisible(false);
@@ -186,6 +197,8 @@ const Tasks = () => {
     setRecurrence("ALWAYS");
     setStartDate(new Date());
     setEndDate(new Date());
+    setHasProgress(false);
+    setProgressTarget("2");
   };
 
   return (
@@ -448,6 +461,76 @@ const Tasks = () => {
                       </Text>
                     </TouchableOpacity>
                   )}
+                </View>
+              )}
+
+              {/* Progress Toggle */}
+              <View className="flex-row items-center justify-between mb-4 mt-2 bg-neutral-800/30 px-4 py-3 rounded-xl border border-neutral-800">
+                <View className="flex-1 mr-4">
+                  <Text className="text-ink font-semibold text-sm">
+                    Repeat to complete
+                  </Text>
+                  <Text className="text-ink-muted text-xs mt-0.5">
+                    Task requires multiple completions per day
+                  </Text>
+                </View>
+                <Switch
+                  value={hasProgress}
+                  onValueChange={setHasProgress}
+                  trackColor={{ false: "#262626", true: "#a3e635" }}
+                  thumbColor={hasProgress ? "#000000" : "#6b7280"}
+                />
+              </View>
+
+              {hasProgress && (
+                <View className="mb-6">
+                  <Text className="text-ink-muted mb-2 ml-1 text-sm">
+                    How many times?
+                  </Text>
+                  <View className="flex-row items-center gap-3">
+                    <TouchableOpacity
+                      onPress={() =>
+                        setProgressTarget((prev) =>
+                          String(Math.max(2, parseInt(prev || "2", 10) - 1)),
+                        )
+                      }
+                      className="bg-black border border-neutral-800 rounded-xl w-12 h-12 items-center justify-center"
+                    >
+                      <Feather name="minus" size={20} color="#9ca3af" />
+                    </TouchableOpacity>
+
+                    <TextInput
+                      className="flex-1 bg-black text-ink text-center px-4 py-3 rounded-xl border border-neutral-800 text-xl font-bold"
+                      keyboardType="number-pad"
+                      value={progressTarget}
+                      onChangeText={(val) => {
+                        const num = parseInt(val, 10);
+                        if (val === "") setProgressTarget("");
+                        else if (!isNaN(num) && num >= 1)
+                          setProgressTarget(String(num));
+                      }}
+                      onBlur={() => {
+                        const num = parseInt(progressTarget, 10);
+                        if (isNaN(num) || num < 2) setProgressTarget("2");
+                      }}
+                      maxLength={2}
+                    />
+
+                    <TouchableOpacity
+                      onPress={() =>
+                        setProgressTarget((prev) =>
+                          String(Math.min(99, parseInt(prev || "2", 10) + 1)),
+                        )
+                      }
+                      className="bg-black border border-neutral-800 rounded-xl w-12 h-12 items-center justify-center"
+                    >
+                      <Feather name="plus" size={20} color="#9ca3af" />
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text className="text-ink-muted text-xs mt-2 ml-1">
+                    Task completes after {progressTarget || "?"} check-ins
+                  </Text>
                 </View>
               )}
 
