@@ -34,14 +34,16 @@ import {
 } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import {
-  Alert,
   Modal,
   ScrollView,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+import { getPhotoId } from "@/src/utils/getPhotoId";
+import { usedPhotosStorage } from "@/src/utils/storage";
 
 function parseExifDate(exifDate: string): Date | null {
   const parts = exifDate.split(/\D/);
@@ -155,7 +157,19 @@ export default function Index() {
 
       const asset = photo.assets[0];
       const base64 = photo.assets[0].base64!;
-      // TODO: check fot meta data of ss time of screen
+
+      const photoId = getPhotoId(asset);
+
+      if (usedPhotosStorage.wasUsedToday(photoId)) {
+        setAlertConfig({
+          visible: true,
+          title: "That photo was already used",
+          message:
+            "Thist photo has already been used today for verifying another task. Please use a different photo.",
+          buttons: [{ text: "OK" }],
+        });
+        return;
+      }
 
       // Metadane EXIF
       const exif = asset.exif;
@@ -198,14 +212,16 @@ export default function Index() {
           );
 
           console.log("✅ AI Response:", JSON.stringify(result, null, 2));
-
           if (result.verified) {
+            usedPhotosStorage.markAsUsed(photoId);
             if (isProgressTask) {
               await incrementTaskProgress(db, task.historyId);
               await syncBlockingState(db);
               loadTasks();
             } else {
               await updateStatus(() => markTaskCompleted(db, task.historyId));
+              await syncBlockingState(db);
+              loadTasks();
             }
           } else {
             await updateStatus(() => markTaskFailed(db, task.historyId));
@@ -225,26 +241,30 @@ export default function Index() {
           await updateStatus(() => markTaskFailed(db, task.historyId));
 
           if (message.includes("Nieprawidłowy klucz API")) {
-            Alert.alert(
-              "Błąd klucza API",
-              "Twój klucz API jest nieprawidłowy. Przejdź do ustawień i wprowadź poprawny klucz.",
-              [
-                { text: "Anuluj", style: "cancel" },
-                { text: "Ustawienia", onPress: () => router.push("/settings") },
+            setAlertConfig({
+              visible: true,
+              title: "Api key error",
+              message:
+                "Your API key is invalid. Go to settings and enter a valid key.",
+              buttons: [
+                { text: "Cancel", style: "cancel" },
+                { text: "Settings", onPress: () => router.push("/settings") },
               ],
-            );
+            });
             return;
           }
 
           const isServerError =
             message.includes("502") || message.includes("503");
 
-          Alert.alert(
-            "Błąd AI",
-            isServerError
+          setAlertConfig({
+            visible: true,
+            title: "AI Server Error",
+            message: isServerError
               ? "Serwer AI jest chwilowo niedostępny. Spróbuj ponownie za chwilę."
               : message,
-          );
+            buttons: [{ text: "OK", style: "cancel" }],
+          });
         }
       } else {
         setAlertConfig({
