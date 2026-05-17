@@ -34,7 +34,7 @@ export const storage = {
   set: (key: string, value: any) => getStorage().set(key, value),
   getString: (key: string) => getStorage().getString(key),
   getBoolean: (key: string) => getStorage().getBoolean(key),
-  delete: (key: string) => getStorage().delete(key),
+  delete: (key: string) => getStorage().remove(key),
 };
 
 const PHOTO_KEY_PREFIX = "used_photos_";

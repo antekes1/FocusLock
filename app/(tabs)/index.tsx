@@ -33,13 +33,7 @@ import {
   XIcon,
 } from "lucide-react-native";
 import { useCallback, useState } from "react";
-import {
-  Modal,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View
-} from "react-native";
+import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getPhotoId } from "@/src/utils/getPhotoId";
