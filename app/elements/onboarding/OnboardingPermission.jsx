@@ -1,10 +1,12 @@
 import { appBlockerService } from "@/src/native/appBlocker";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const OnboardingPermissionScreen = () => {
+  const [isPressed, setIsPressed] = useState(false);
   return (
     <SafeAreaView className="flex-1 bg-neutral-950">
       <ScrollView
@@ -33,20 +35,29 @@ const OnboardingPermissionScreen = () => {
         </View>
 
         {/* Sekcja kroków (Karty) */}
-        <View className="px-6 space-y-3 flex-1 justify-center pb-8">
+        <View className="px-6 space-y-3 flex-1 justify-start items-center pb-8">
           <TouchableOpacity
-            className="flex-row items-center text-ink rounded-2xl border-primary p-4 mb-3"
-            onPress={() => appBlockerService.openAccessibilitySettings()}
+            className="flex-row w-[90%] items-center justify-center text-ink rounded-2xl border-primary p-4 mb-3 border text-center"
+            onPress={() => {
+              appBlockerService.openAccessibilitySettings() &&
+                setIsPressed(true);
+            }}
           >
             <Text className="text-ink text-lg">Open Accessibility</Text>
           </TouchableOpacity>
+          <Text className="text-ink-muted text-base px-5 mt-2">
+            We need this permission to block TikTok and other apps while you’re
+            completing your tasks. Don’t worry, you can always change this in
+            your settings.
+          </Text>
         </View>
       </ScrollView>
 
       <View className="px-6 pb-8 pt-4 bg-neutral-950">
         <TouchableOpacity
+          disabled={!isPressed}
           onPress={() => router.push("./OnboardingTheme")}
-          className="w-full bg-primary rounded-2xl py-4 flex-row justify-center items-center"
+          className={`w-full bg-primary rounded-2xl py-4 flex-row justify-center items-center  ${isPressed ? "opacity-100" : "opacity-50"}`}
           activeOpacity={0.8}
         >
           <Text className="text-black font-bold text-lg mr-2">Next</Text>
