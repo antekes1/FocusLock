@@ -34,13 +34,13 @@ const themes = [
   {
     name: "Cyan",
     color: "bg-[#06B6D4]",
-    descr: "Fire orange . Energetic",
+    descr: "Cool cyan. Clean and refreshing",
     theme: "c",
   },
   {
     name: "Lime",
     color: "bg-[#84CC16]",
-    descr: "Fire orange . Energetic",
+    descr: "Fresh lime. Vibrant and energetic",
     theme: "d",
   },
 ];
